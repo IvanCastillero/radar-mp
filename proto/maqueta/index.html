@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar MP: lista priorizada</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;700&display=swap">
+<style>
+  /*
+    Tokens de marca (sección 5.9 de la guía). Los tres primeros valores son
+    los oficiales. Los demás son provisionales para la maqueta: el valor
+    oficial vive en el CSS del Hub y se toma de ahí al construir.
+  */
+  .proto-root {
+    --gbm-blue: #1964ff;
+    --gbm-dark-blue: #080d2b;
+    --gbm-mint: #98f4b6;
+    --gbm-white: #ffffff;
+    --gbm-text-darker: #1a1f36;
+    --gbm-border: #d9dce6;
+    --gbm-surface-alt: #f4f6fb;
+    --gbm-error-bg: #fdecec;
+    --gbm-error-text: #a8071a;
+    --proto-backdrop: rgba(8, 13, 43, 0.45);
+    font-family: "Chivo", Verdana, Arial, sans-serif;
+    color: var(--gbm-text-darker);
+    background: var(--gbm-surface-alt);
+    min-height: 100vh;
+    margin: 0;
+  }
+  body { margin: 0; }
+  .proto-header {
+    background: linear-gradient(90deg, var(--gbm-blue), var(--gbm-dark-blue));
+    color: var(--gbm-white);
+    padding: 16px 24px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+  }
+  .proto-header h1 { font-size: 20px; margin: 0; }
+  .proto-header p { margin: 4px 0 0; font-size: 13px; }
+  .proto-scenario { font-size: 14px; }
+  .proto-scenario select { border-radius: 12px; padding: 6px 10px; border: 1px solid var(--gbm-border); font-family: inherit; }
+  .proto-nav { display: flex; gap: 8px; padding: 16px 24px 0; flex-wrap: wrap; }
+  .proto-nav button, .proto-button {
+    border-radius: 12px; border: 1px solid var(--gbm-border); background: var(--gbm-white);
+    padding: 8px 16px; font-family: inherit; font-size: 14px; cursor: pointer; color: var(--gbm-text-darker);
+  }
+  .proto-nav button[aria-current="page"], .proto-button--primary {
+    background: var(--gbm-blue); color: var(--gbm-white); border-color: var(--gbm-blue);
+  }
+  .proto-button--link { border: none; background: none; color: var(--gbm-blue); padding: 0; text-decoration: underline; }
+  .proto-card {
+    background: var(--gbm-white); border: 1px solid var(--gbm-border); border-radius: 16px;
+    margin: 16px 24px; padding: 24px;
+  }
+  .proto-card h2 { margin: 0 0 4px; font-size: 18px; }
+  .proto-sub { margin: 0 0 16px; font-size: 14px; }
+  .proto-alert { background: var(--gbm-error-bg); color: var(--gbm-error-text); border-radius: 12px; padding: 12px 16px; }
+  .proto-info { background: var(--gbm-surface-alt); border: 1px solid var(--gbm-border); border-radius: 12px; padding: 12px 16px; font-size: 14px; margin-bottom: 16px; }
+  .proto-empty { text-align: center; padding: 32px 0; }
+  .proto-loading { text-align: center; padding: 32px 0; }
+  .proto-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .proto-kpis { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .proto-kpi { border: 1px solid var(--gbm-border); border-radius: 16px; padding: 12px 16px; min-width: 160px; }
+  .proto-kpi strong { display: block; font-size: 24px; }
+  .proto-kpi span { font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--gbm-border); vertical-align: top; }
+  th { background: var(--gbm-surface-alt); }
+  .proto-table-wrap { overflow-x: auto; }
+  .proto-tag { display: inline-block; border-radius: 12px; padding: 2px 10px; font-size: 12px; font-weight: 700; border: 1px solid var(--gbm-border); white-space: nowrap; }
+  .proto-tag--high { background: var(--gbm-error-bg); color: var(--gbm-error-text); }
+  .proto-tag--medium { background: var(--gbm-blue); color: var(--gbm-white); border-color: var(--gbm-blue); }
+  .proto-tag--low { background: var(--gbm-mint); color: var(--gbm-dark-blue); }
+  .proto-tag--neutral { background: var(--gbm-white); }
+  .proto-risk { font-size: 13px; margin-top: 4px; }
+  .proto-sources { font-size: 13px; }
+  .proto-classify { display: flex; flex-direction: column; gap: 6px; }
+  .proto-classify select { border-radius: 12px; padding: 6px 8px; border: 1px solid var(--gbm-border); font-family: inherit; font-size: 13px; }
+  .proto-reason { font-size: 12px; }
+  .proto-pagination { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; font-size: 13px; }
+  .proto-modal-backdrop { position: fixed; inset: 0; background: var(--proto-backdrop); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .proto-modal { background: var(--gbm-white); border-radius: 16px; padding: 24px; max-width: 480px; width: 100%; }
+  .proto-modal h3 { margin: 0 0 8px; }
+  .proto-modal label { display: block; font-size: 14px; margin: 12px 0 6px; }
+  .proto-modal textarea { width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--gbm-border); padding: 8px; font-family: inherit; min-height: 80px; }
+  .proto-field-error { color: var(--gbm-error-text); font-size: 13px; margin-top: 4px; }
+  .proto-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .proto-toast { position: fixed; right: 24px; bottom: 24px; background: var(--gbm-dark-blue); color: var(--gbm-white); border-radius: 12px; padding: 12px 16px; font-size: 14px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 768px) {
+    .proto-card { margin: 16px; padding: 16px; }
+    .proto-nav { padding: 16px 16px 0; }
+    .proto-header { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="proto-root">
+  <header class="proto-header">
+    <div>
+      <h1>Radar de mantenimiento preventivo</h1>
+      <p>Maqueta de referencia. Datos ficticios. Usuario: SDL de prueba.</p>
+    </div>
+    <label class="proto-scenario">Escenario de demostración
+      <select id="scenario">
+        <option value="normal">Datos normales</option>
+        <option value="loading">Cargando</option>
+        <option value="empty">Sin datos</option>
+        <option value="error">Error del servicio</option>
+        <option value="denied">Sin acceso</option>
+      </select>
+    </label>
+  </header>
+
+  <nav class="proto-nav" aria-label="Pantallas">
+    <button type="button" data-screen="clients" aria-current="page">Mis clientes</button>
+    <button type="button" data-screen="recommendations">Recomendaciones</button>
+    <button type="button" data-screen="extraction">Extracción</button>
+    <button type="button" data-screen="summary">Resumen de la sesión</button>
+  </nav>
+
+  <main id="app"></main>
+  <div id="modal-root"></div>
+  <div id="toast" class="proto-toast" role="status" hidden></div>
+</div>
+<script>
+  // Datos ficticios y neutros. Ningún cliente, proveedor ni persona real.
+  var CLIENTS = [
+    { id: "c1", name: "Cliente Alfa", segment: "Value", lastExtraction: "2026-11-02" },
+    { id: "c2", name: "Cliente Beta", segment: "Value", lastExtraction: "2026-11-02" },
+    { id: "c3", name: "Cliente Gamma", segment: "Value", lastExtraction: "2026-11-02" }
+  ];
+
+  var PRIORITY = {
+    high: { label: "Alta", css: "proto-tag--high", order: 1 },
+    medium: { label: "Media", css: "proto-tag--medium", order: 2 },
+    low: { label: "Baja", css: "proto-tag--low", order: 3 }
+  };
+
+  var CLASSIFICATION = {
+    pending: "Sin clasificar",
+    toClient: "Llevar al cliente",
+    toSales: "Llevar a comercial",
+    incorrect: "Incorrecta",
+    noValue: "Sin valor"
+  };
+
+  var RECOMMENDATIONS = [
+    { id: "r01", clientId: "c1", priority: "high", reason: "Producto fuera de soporte",
+      text: "Actualizar el sistema operativo de los servidores de base de datos a una versión con soporte vigente.",
+      risk: "Si no se actúa, una falla no tendrá parche del fabricante y la recuperación dependerá de soluciones temporales.",
+      sources: ["Informe MP-A-2026-09", "Informe MP-A-2026-06"] },
+    { id: "r02", clientId: "c1", priority: "high", reason: "Recurrente en bitácoras",
+      text: "Ampliar el espacio del volumen de registros del servidor de aplicaciones.",
+      risk: "Si no se actúa, el volumen se llenará de nuevo y el servicio se detendrá como en los dos incidentes previos.",
+      sources: ["IN-000412", "IN-000398", "Informe MP-A-2026-09"] },
+    { id: "r03", clientId: "c1", priority: "medium", reason: "Hallazgo del preventivo",
+      text: "Configurar la rotación automática de registros en el balanceador.",
+      risk: "Si no se actúa, el diagnóstico de fallas tomará más tiempo por registros incompletos.",
+      sources: ["Informe MP-A-2026-09"] },
+    { id: "r04", clientId: "c1", priority: "medium", reason: "Pendiente en bitácora",
+      text: "Programar la prueba de restauración de respaldos que quedó pendiente.",
+      risk: "Si no se actúa, no hay evidencia de que los respaldos se puedan restaurar.",
+      sources: ["SR-000877"] },
+    { id: "r05", clientId: "c1", priority: "low", reason: "Mejora sugerida",
+      text: "Documentar el procedimiento de reinicio ordenado de los servicios.",
+      risk: "Si no se actúa, el reinicio seguirá dependiendo de una sola persona.",
+      sources: ["SR-000861"] },
+    { id: "r06", clientId: "c2", priority: "high", reason: "Producto fuera de soporte",
+      text: "Migrar la plataforma de virtualización a una versión con soporte del fabricante.",
+      risk: "Si no se actúa, las vulnerabilidades nuevas no tendrán corrección.",
+      sources: ["Informe MP-B-2026-08"] },
+    { id: "r07", clientId: "c2", priority: "medium", reason: "Capacidad al límite",
+      text: "Revisar la capacidad de memoria del clúster, que opera por encima del 85%.",
+      risk: "Si no se actúa, un nodo caído dejará sin capacidad de conmutación.",
+      sources: ["Informe MP-B-2026-08", "IN-000455"] },
+    { id: "r08", clientId: "c2", priority: "low", reason: "Mejora sugerida",
+      text: "Habilitar alertas de umbral de disco en la consola de monitoreo.",
+      risk: "Si no se actúa, el llenado de disco se detectará cuando ya haya falla.",
+      sources: ["SR-000902"] },
+    { id: "r09", clientId: "c3", priority: "medium", reason: "Pendiente en bitácora",
+      text: "Aplicar el paquete de actualizaciones acumuladas que quedó fuera de la última ventana.",
+      risk: "Si no se actúa, el sistema queda dos versiones atrás de la recomendada.",
+      sources: ["SR-000915", "Informe MP-C-2026-07"] },
+    { id: "r10", clientId: "c3", priority: "low", reason: "Mejora sugerida",
+      text: "Revisar los permisos de las cuentas de servicio sin uso en los últimos 90 días.",
+      risk: "Si no se actúa, quedan accesos que nadie supervisa.",
+      sources: ["Informe MP-C-2026-07"] }
+  ];
+
+  var DOCUMENTS = [
+    { id: "d1", clientId: "c1", type: "Informe de preventivo", ref: "Informe MP-A-2026-09", found: 3 },
+    { id: "d2", clientId: "c1", type: "Informe de preventivo", ref: "Informe MP-A-2026-06", found: 1 },
+    { id: "d3", clientId: "c1", type: "Bitácora IN", ref: "IN-000412", found: 1 },
+    { id: "d4", clientId: "c1", type: "Bitácora IN", ref: "IN-000398", found: 1 },
+    { id: "d5", clientId: "c1", type: "Bitácora SR", ref: "SR-000877", found: 1 },
+    { id: "d6", clientId: "c1", type: "Bitácora SR", ref: "SR-000861", found: 1 },
+    { id: "d7", clientId: "c1", type: "Bitácora SR", ref: "SR-000870", found: 0 },
+    { id: "d8", clientId: "c2", type: "Informe de preventivo", ref: "Informe MP-B-2026-08", found: 2 },
+    { id: "d9", clientId: "c2", type: "Bitácora IN", ref: "IN-000455", found: 1 },
+    { id: "d10", clientId: "c2", type: "Bitácora SR", ref: "SR-000902", found: 1 },
+    { id: "d11", clientId: "c3", type: "Informe de preventivo", ref: "Informe MP-C-2026-07", found: 2 },
+    { id: "d12", clientId: "c3", type: "Bitácora SR", ref: "SR-000915", found: 1 },
+    { id: "d13", clientId: "c3", type: "Bitácora IN", ref: "IN-000470", found: 0 }
+  ];
+
+  // Estado de la maqueta: solo en memoria.
+  var state = {
+    screen: "clients",
+    scenario: "normal",
+    clientId: "c1",
+    classifications: {},
+    reasons: {}
+  };
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) { node.className = className; }
+    if (text !== undefined) { node.textContent = text; }
+    return node;
+  }
+
+  function button(label, className, onClick) {
+    var node = el("button", "proto-button" + (className ? " " + className : ""), label);
+    node.type = "button";
+    node.addEventListener("click", onClick);
+    return node;
+  }
+
+  function clientName(id) {
+    var found = CLIENTS.filter(function (c) { return c.id === id; })[0];
+    return found ? found.name : "";
+  }
+
+  function recsFor(clientId) {
+    return RECOMMENDATIONS
+      .filter(function (r) { return r.clientId === clientId; })
+      .sort(function (a, b) { return PRIORITY[a.priority].order - PRIORITY[b.priority].order; });
+  }
+
+  function classOf(recId) { return state.classifications[recId] || "pending"; }
+
+  function showToast(text) {
+    var toast = document.getElementById("toast");
+    toast.textContent = text;
+    toast.hidden = false;
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(function () { toast.hidden = true; }, 2500);
+  }
+
+  function table(headers, rows) {
+    var wrap = el("div", "proto-table-wrap");
+    var t = el("table");
+    var thead = el("thead");
+    var tr = el("tr");
+    headers.forEach(function (h) { tr.appendChild(el("th", null, h)); });
+    thead.appendChild(tr);
+    t.appendChild(thead);
+    var tbody = el("tbody");
+    rows.forEach(function (cells) {
+      var row = el("tr");
+      cells.forEach(function (cell) {
+        var td = el("td");
+        if (typeof cell === "string" || typeof cell === "number") { td.textContent = cell; }
+        else { td.appendChild(cell); }
+        row.appendChild(td);
+      });
+      tbody.appendChild(row);
+    });
+    t.appendChild(tbody);
+    wrap.appendChild(t);
+    return wrap;
+  }
+
+  // Estados comunes: carga, vacío, error y sin acceso.
+  function stateBlock(emptyText) {
+    if (state.scenario === "loading") {
+      return el("div", "proto-loading", "Cargando información...");
+    }
+    if (state.scenario === "empty") {
+      return el("div", "proto-empty", emptyText);
+    }
+    if (state.scenario === "error") {
+      var box = el("div");
+      var alert = el("p", "proto-alert", "No se pudo cargar la información. Intente de nuevo en unos minutos.");
+      alert.setAttribute("role", "alert");
+      box.appendChild(alert);
+      box.appendChild(button("Reintentar", null, function () { showToast("Reintentando..."); }));
+      return box;
+    }
+    if (state.scenario === "denied") {
+      var denied = el("div", "proto-empty");
+      denied.appendChild(el("h2", null, "No tiene acceso a este módulo"));
+      denied.appendChild(el("p", null, "Este módulo está disponible solo para el rol SDL. Si necesita acceso, solicítelo a su líder."));
+      return denied;
+    }
+    return null;
+  }
+
+  function card(title, subtitle) {
+    var section = el("section", "proto-card");
+    section.appendChild(el("h2", null, title));
+    if (subtitle) { section.appendChild(el("p", "proto-sub", subtitle)); }
+    return section;
+  }
+
+  // Pantalla 1: Mis clientes (HU02, punto de entrada).
+  function renderClients() {
+    var section = card("Mis clientes", "Clientes con mantenimiento preventivo asignados a usted.");
+    var block = stateBlock("Todavía no hay clientes con recomendaciones extraídas.");
+    if (block) { section.appendChild(block); return section; }
+
+    var rows = CLIENTS.map(function (c) {
+      var recs = recsFor(c.id);
+      var high = recs.filter(function (r) { return r.priority === "high"; }).length;
+      var pending = recs.filter(function (r) { return classOf(r.id) === "pending"; }).length;
+      var open = button("Ver recomendaciones", "proto-button--link", function () {
+        state.clientId = c.id;
+        go("recommendations");
+      });
+      return [c.name, c.segment, String(recs.length), String(high), String(pending), c.lastExtraction, open];
+    });
+    section.appendChild(table(
+      ["Cliente", "Segmento", "Recomendaciones", "Prioridad alta", "Sin clasificar", "Última extracción", "Acción"],
+      rows
+    ));
+    return section;
+  }
+
+  // Pantalla 2: Recomendaciones de un cliente (HU02 y HU03).
+  function renderRecommendations() {
+    var section = card("Recomendaciones de " + clientName(state.clientId),
+      "Lista completa, ordenada por prioridad. Clasifique cada recomendación.");
+
+    var toolbar = el("div", "proto-toolbar");
+    var label = el("label", "proto-scenario", "Cliente ");
+    var select = el("select");
+    CLIENTS.forEach(function (c) {
+      var option = el("option", null, c.name);
+      option.value = c.id;
+      if (c.id === state.clientId) { option.selected = true; }
+      select.appendChild(option);
+    });
+    select.addEventListener("change", function () { state.clientId = select.value; render(); });
+    label.appendChild(select);
+    toolbar.appendChild(label);
+    toolbar.appendChild(button("Volver a mis clientes", null, function () { go("clients"); }));
+    section.appendChild(toolbar);
+
+    var block = stateBlock("No se encontraron recomendaciones para este cliente en los documentos de muestra.");
+    if (block) { section.appendChild(block); return section; }
+
+    var info = el("div", "proto-info");
+    info.textContent = "Criterio de prioridad (provisional): Alta, producto fuera de soporte o falla recurrente en bitácoras. "
+      + "Media, hallazgo del preventivo, capacidad al límite o pendiente en bitácora. Baja, mejora sugerida.";
+    section.appendChild(info);
+
+    var rows = recsFor(state.clientId).map(function (r, index) {
+      var prio = el("div");
+      var tag = el("span", "proto-tag " + PRIORITY[r.priority].css, PRIORITY[r.priority].label);
+      prio.appendChild(tag);
+      prio.appendChild(el("div", "proto-risk", r.reason));
+
+      var body = el("div");
+      body.appendChild(el("div", null, r.text));
+      body.appendChild(el("div", "proto-risk", r.risk));
+
+      var sources = el("div", "proto-sources", r.sources.join(", "));
+
+      var classify = el("div", "proto-classify");
+      var sel = el("select");
+      sel.setAttribute("aria-label", "Clasificación de la recomendación " + (index + 1));
+      Object.keys(CLASSIFICATION).forEach(function (key) {
+        var option = el("option", null, CLASSIFICATION[key]);
+        option.value = key;
+        if (key === classOf(r.id)) { option.selected = true; }
+        sel.appendChild(option);
+      });
+      sel.addEventListener("change", function () {
+        var value = sel.value;
+        if (value === "incorrect" || value === "noValue") {
+          openReasonModal(r, value, function () { sel.value = classOf(r.id); });
+          return;
+        }
+        state.classifications[r.id] = value;
+        delete state.reasons[r.id];
+        showToast("Clasificación guardada.");
+        render();
+      });
+      classify.appendChild(sel);
+      if (state.reasons[r.id]) { classify.appendChild(el("div", "proto-reason", "Motivo: " + state.reasons[r.id])); }
+
+      return [String(index + 1), prio, body, sources, classify];
+    });
+    section.appendChild(table(["#", "Prioridad", "Recomendación y riesgo de no actuar", "Fuentes", "Clasificación"], rows));
+    return section;
+  }
+
+  // Modal de motivo (HU03, criterio 2). En el Hub: Modal + Form.create.
+  function openReasonModal(rec, value, onCancel) {
+    var root = document.getElementById("modal-root");
+    root.innerHTML = "";
+    var backdrop = el("div", "proto-modal-backdrop");
+    var modal = el("div", "proto-modal");
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.appendChild(el("h3", null, "Marcar como «" + CLASSIFICATION[value].toLowerCase() + "»"));
+    modal.appendChild(el("p", "proto-sub", rec.text));
+    var label = el("label", null, "Motivo");
+    label.setAttribute("for", "reason");
+    var area = el("textarea");
+    area.id = "reason";
+    area.maxLength = 300;
+    area.placeholder = "Por ejemplo: ya se ejecutó, no aplica a este cliente, el texto no es una recomendación. No escriba nombres de clientes ni de personas.";
+    var error = el("div", "proto-field-error");
+    error.hidden = true;
+    modal.appendChild(label);
+    modal.appendChild(area);
+    modal.appendChild(error);
+    var actions = el("div", "proto-modal-actions");
+    actions.appendChild(button("Cancelar", null, function () { root.innerHTML = ""; onCancel(); }));
+    actions.appendChild(button("Guardar", "proto-button--primary", function () {
+      var text = area.value.trim();
+      if (text.length < 5) {
+        error.textContent = "Escriba un motivo de al menos 5 caracteres.";
+        error.hidden = false;
+        return;
+      }
+      state.classifications[rec.id] = value;
+      state.reasons[rec.id] = text;
+      root.innerHTML = "";
+      showToast("Clasificación guardada.");
+      render();
+    }));
+    modal.appendChild(actions);
+    backdrop.appendChild(modal);
+    root.appendChild(backdrop);
+    area.focus();
+  }
+
+  // Pantalla 3: Extracción (HU01 visible para la demostración).
+  function renderExtraction() {
+    var section = card("Extracción de la muestra",
+      "Documentos de muestra procesados y recomendaciones encontradas en cada uno.");
+    var block = stateBlock("No hay documentos de muestra cargados.");
+    if (block) { section.appendChild(block); return section; }
+
+    var total = DOCUMENTS.reduce(function (sum, d) { return sum + d.found; }, 0);
+    var without = DOCUMENTS.filter(function (d) { return d.found === 0; }).length;
+    var kpis = el("div", "proto-kpis");
+    [[String(DOCUMENTS.length), "Documentos procesados"],
+     [String(total), "Menciones de recomendaciones"],
+     [String(RECOMMENDATIONS.length), "Recomendaciones únicas"],
+     [String(without), "Documentos sin recomendaciones"]].forEach(function (k) {
+      var box = el("div", "proto-kpi");
+      box.appendChild(el("strong", null, k[0]));
+      box.appendChild(el("span", null, k[1]));
+      kpis.appendChild(box);
+    });
+    section.appendChild(kpis);
+
+    var rows = DOCUMENTS.map(function (d) {
+      var status = d.found === 0
+        ? el("span", "proto-tag proto-tag--neutral", "Sin recomendaciones reconocibles")
+        : el("span", "proto-tag proto-tag--low", "Procesado");
+      return [clientName(d.clientId), d.type, d.ref, String(d.found), status];
+    });
+    section.appendChild(table(["Cliente", "Tipo", "Documento", "Recomendaciones", "Estado"], rows));
+    return section;
+  }
+
+  // Pantalla 4: Resumen de la sesión (HU03, criterio 3; señales de ASM-01).
+  function renderSummary() {
+    var section = card("Resumen de la sesión",
+      "Señales de ASM-01 a partir de sus clasificaciones. Se exporta al cerrar la sesión de prueba.");
+    var block = stateBlock("Todavía no ha clasificado ninguna recomendación.");
+    if (block) { section.appendChild(block); return section; }
+
+    var rows = CLIENTS.map(function (c) {
+      var recs = recsFor(c.id);
+      var done = recs.filter(function (r) { return classOf(r.id) !== "pending"; });
+      var incorrect = done.filter(function (r) { return classOf(r.id) === "incorrect"; }).length;
+      var toClient = done.filter(function (r) { return classOf(r.id) === "toClient"; }).length;
+      var toSales = done.filter(function (r) { return classOf(r.id) === "toSales"; }).length;
+      var correct = done.length ? Math.round(((done.length - incorrect) / done.length) * 100) + "%" : "Sin datos";
+      return [c.name, done.length + " de " + recs.length, correct, String(toClient), String(toSales)];
+    });
+    section.appendChild(table(
+      ["Cliente", "Clasificadas", "Correctas", "Llevar al cliente", "Llevar a comercial"],
+      rows
+    ));
+    var footer = el("div", "proto-toolbar");
+    footer.appendChild(el("span", "proto-sub", "Correctas = clasificadas que no se marcaron como «Incorrecta»."));
+    footer.appendChild(button("Exportar resumen", "proto-button--primary", function () {
+      showToast("En el prototipo se descargará un archivo CSV con este resumen.");
+    }));
+    section.appendChild(footer);
+    return section;
+  }
+
+  var RENDERERS = {
+    clients: renderClients,
+    recommendations: renderRecommendations,
+    extraction: renderExtraction,
+    summary: renderSummary
+  };
+
+  function render() {
+    var app = document.getElementById("app");
+    app.innerHTML = "";
+    app.appendChild(RENDERERS[state.screen]());
+    document.querySelectorAll(".proto-nav button").forEach(function (b) {
+      if (b.dataset.screen === state.screen) { b.setAttribute("aria-current", "page"); }
+      else { b.removeAttribute("aria-current"); }
+    });
+  }
+
+  function go(screen) { state.screen = screen; render(); window.scrollTo(0, 0); }
+
+  document.querySelectorAll(".proto-nav button").forEach(function (b) {
+    b.addEventListener("click", function () { go(b.dataset.screen); });
+  });
+  document.getElementById("scenario").addEventListener("change", function (e) {
+    state.scenario = e.target.value;
+    render();
+  });
+
+  render();
+</script>
+</body>
+</html>

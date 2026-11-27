@@ -1,0 +1,2 @@
+ticket,fecha_apertura,estado,resumen,causa,reportado_por
+IN-000610,2026-08-14,Cerrado,Caída del enlace de red de los servidores de virtualización,Error conocido del firmware del controlador de red,Luis Supuesto

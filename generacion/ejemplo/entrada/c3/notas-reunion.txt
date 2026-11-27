@@ -1,0 +1,1 @@
+Notas sueltas sin prefijo de tipo. El inventario debe avisar y no se analizan.

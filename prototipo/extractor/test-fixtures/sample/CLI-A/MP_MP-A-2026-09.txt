@@ -1,0 +1,13 @@
+Informe de mantenimiento preventivo
+Fecha: 2026-09-15
+
+RESUMEN
+El servidor de aplicaciones opera con normalidad.
+
+Recomendaciones:
+- Actualizar el sistema operativo del servidor de aplicaciones, que está fuera de soporte.
+- Ampliar la capacidad de almacenamiento del arreglo de discos antes del cierre de año.
+- Revisar la política de respaldos del servidor de base de datos.
+
+CONCLUSIONES
+Se recomienda programar la siguiente visita en tres meses.

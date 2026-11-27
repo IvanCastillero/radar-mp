@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de costo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;700&display=swap">
+<style>
+  /*
+    Tokens de marca (sección 5.9 de la guía). Los tres primeros valores son
+    los oficiales. Los demás son provisionales para la maqueta: el valor
+    oficial vive en el CSS del Hub y se toma de ahí al construir.
+  */
+  .proto-root {
+    --gbm-blue: #1964ff;
+    --gbm-dark-blue: #080d2b;
+    --gbm-mint: #98f4b6;
+    --gbm-white: #ffffff;
+    --gbm-text-darker: #1a1f36;
+    --gbm-border: #d9dce6;
+    --gbm-surface-alt: #f4f6fb;
+    --gbm-error-bg: #fdecec;
+    --gbm-error-text: #a8071a;
+    font-family: "Chivo", Verdana, Arial, sans-serif;
+    color: var(--gbm-text-darker);
+    background: var(--gbm-surface-alt);
+    min-height: 100vh;
+    margin: 0;
+  }
+  body { margin: 0; }
+  .proto-header {
+    background: linear-gradient(90deg, var(--gbm-blue), var(--gbm-dark-blue));
+    color: var(--gbm-white);
+    padding: 16px 24px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+  }
+  .proto-header h1 { font-size: 20px; margin: 0; }
+  .proto-header small { display: block; font-size: 13px; opacity: .85; }
+  .proto-scenario { font-size: 14px; }
+  .proto-scenario select, .proto-select { border-radius: 12px; padding: 6px 10px; border: 1px solid var(--gbm-border); font-family: inherit; font-size: 14px; background: var(--gbm-white); }
+  .proto-nav { display: flex; gap: 8px; padding: 16px 24px 0; flex-wrap: wrap; }
+  .proto-nav button, .proto-button {
+    border-radius: 12px; border: 1px solid var(--gbm-border); background: var(--gbm-white);
+    padding: 8px 16px; font-family: inherit; font-size: 14px; cursor: pointer; color: var(--gbm-text-darker);
+  }
+  .proto-nav button[aria-current="page"], .proto-button--primary {
+    background: var(--gbm-blue); color: var(--gbm-white); border-color: var(--gbm-blue);
+  }
+  .proto-nav button[disabled] { opacity: .45; cursor: default; }
+  .proto-card {
+    background: var(--gbm-white); border: 1px solid var(--gbm-border); border-radius: 16px;
+    margin: 16px 24px; padding: 24px;
+  }
+  .proto-card h2 { margin: 0 0 4px; font-size: 22px; }
+  .proto-sub { margin: 0 0 16px; }
+  .proto-alert { background: var(--gbm-error-bg); color: var(--gbm-error-text); border-radius: 12px; padding: 12px 16px; }
+  .proto-info { background: var(--gbm-surface-alt); border: 1px solid var(--gbm-border); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-size: 14px; }
+  .proto-empty { text-align: center; padding: 32px 0; }
+  .proto-toolbar { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; font-size: 14px; }
+  .proto-table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--gbm-border); vertical-align: top; }
+  td.num { white-space: nowrap; }
+  #cost-rows td:nth-child(3) { min-width: 280px; }
+  .tag { display: inline-block; border-radius: 8px; padding: 2px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .tag--high { background: var(--gbm-error-bg); color: var(--gbm-error-text); }
+  .tag--medium { background: var(--gbm-blue); color: var(--gbm-white); }
+  .tag--low { background: var(--gbm-mint); color: var(--gbm-dark-blue); }
+  .tag--neutral { background: var(--gbm-surface-alt); border: 1px solid var(--gbm-border); }
+  .tag--adjusted { background: var(--gbm-dark-blue); color: var(--gbm-white); }
+  .risk { font-size: 13px; margin-top: 4px; }
+  .muted { font-size: 12px; opacity: .75; }
+  .warn { color: var(--gbm-error-text); font-size: 12px; }
+  .proto-layout { display: grid; grid-template-columns: 1fr; gap: 0; }
+  .panel { border-left: 4px solid var(--gbm-blue); }
+  .panel h3 { margin: 0 0 8px; font-size: 18px; }
+  .field-grid { display: grid; grid-template-columns: minmax(160px, 1.4fr) 1fr 1fr; gap: 8px 12px; align-items: center; font-size: 14px; }
+  .field-grid input { width: 100%; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--gbm-border); padding: 6px 8px; font-family: inherit; font-size: 14px; }
+  .field-grid input.is-adjusted { border-color: var(--gbm-dark-blue); border-width: 2px; }
+  .field-grid .head { font-weight: 700; }
+  .panel-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .result-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0; }
+  .result-box div { background: var(--gbm-surface-alt); border-radius: 12px; padding: 12px; font-size: 14px; }
+  .result-box strong { display: block; font-size: 16px; margin-top: 4px; }
+  dialog { border: 1px solid var(--gbm-border); border-radius: 16px; padding: 24px; max-width: 480px; width: calc(100% - 64px); font-family: inherit; }
+  dialog textarea { width: 100%; box-sizing: border-box; min-height: 80px; border-radius: 8px; border: 1px solid var(--gbm-border); padding: 8px; font-family: inherit; }
+  [hidden] { display: none !important; }
+  @media (max-width: 768px) {
+    .proto-card { margin: 16px; padding: 16px; } .proto-nav { padding: 16px 16px 0; }
+    .field-grid { grid-template-columns: 1fr 1fr; } .field-grid .label { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<div class="proto-root">
+  <header class="proto-header">
+    <div>
+      <h1>Radar de mantenimiento preventivo</h1>
+      <small>Calculadora del costo de no actuar · Prototipo · datos de ejemplo</small>
+    </div>
+    <label class="proto-scenario">Escenario de demostración
+      <select id="scenario">
+        <option value="normal">Datos normales</option>
+        <option value="loading">Carga</option>
+        <option value="empty">Sin datos</option>
+        <option value="error">Error del servicio</option>
+        <option value="denied">Sin acceso</option>
+      </select>
+    </label>
+  </header>
+
+  <nav class="proto-nav" aria-label="Pantallas">
+    <button type="button" disabled title="Pestaña del v2, sin cambios">Mis clientes</button>
+    <button type="button" disabled title="Pestaña del v2, sin cambios">Propuestas</button>
+    <button type="button" data-screen="cost" aria-current="page">Costo de no actuar</button>
+    <button type="button" data-screen="table">Tabla de supuestos</button>
+    <button type="button" data-screen="summary">Resumen de la sesión</button>
+  </nav>
+
+  <main>
+    <!-- HU01, HU02 y HU03: costo por propuesta, ajuste y calificación -->
+    <section class="proto-card" data-screen="cost">
+      <div data-state="normal">
+        <h2 id="cost-title">Costo de no actuar</h2>
+        <p class="proto-sub">Estimado a 12 meses para cada propuesta. Son rangos, no cifras exactas. Califique si cada rango le parece creíble.</p>
+        <div class="proto-info" role="note">
+          <strong>Supuestos provisionales.</strong> Los valores salen de una tabla por categoría con datos de ejemplo; todavía no están validados por el negocio.
+          Costo de no actuar = probabilidad × (costo para el cliente + costo para GBM). Montos en USD.
+        </div>
+        <div class="proto-toolbar">
+          <label>Cliente <select id="client" class="proto-select"></select></label>
+          <label><input type="checkbox" id="only-high"> Solo prioridad alta</label>
+          <span id="client-hourly" class="muted"></span>
+        </div>
+        <div class="proto-table-wrap">
+          <table>
+            <thead><tr>
+              <th>#</th><th>Prioridad</th><th>Propuesta y riesgo de no actuar</th>
+              <th>Costo de no actuar</th><th>Costo de actuar</th><th>Comparación</th><th>Calificación</th><th>Acción</th>
+            </tr></thead>
+            <tbody id="cost-rows"></tbody>
+          </table>
+        </div>
+        <p id="cost-empty" class="proto-empty" hidden>Este cliente no tiene propuestas de prioridad alta.</p>
+      </div>
+      <div data-state="loading" class="proto-empty" hidden>Cargando información...</div>
+      <div data-state="empty" class="proto-empty" hidden>Todavía no hay propuestas para calcular.</div>
+      <div data-state="error" hidden>
+        <p class="proto-alert" role="alert">No se pudo cargar la información. Intente de nuevo en unos minutos.</p>
+        <button type="button" class="proto-button">Reintentar</button>
+      </div>
+      <div data-state="denied" class="proto-empty" hidden><strong>No tiene acceso a este módulo</strong><br>Este módulo está disponible solo para el rol SDL. Si necesita acceso, solicítelo a su líder.</div>
+    </section>
+
+    <!-- HU02: panel lateral de ajuste (Drawer en el Hub) -->
+    <section class="proto-card panel" id="panel" data-screen="cost" hidden aria-labelledby="panel-title">
+      <h3 id="panel-title">Ajustar supuestos</h3>
+      <p class="muted" id="panel-meta"></p>
+      <div class="result-box" id="panel-result"></div>
+      <div class="field-grid" id="panel-fields"></div>
+      <p class="warn" id="panel-error" role="alert" hidden></p>
+      <div class="panel-actions">
+        <button type="button" class="proto-button" id="panel-reset">Restablecer valores de la tabla</button>
+        <button type="button" class="proto-button proto-button--primary" id="panel-close">Cerrar</button>
+      </div>
+      <p class="muted">Los ajustes valen solo para esta propuesta y solo durante la sesión. Se incluyen en el resumen exportado.</p>
+    </section>
+
+    <!-- Referencia: tabla de supuestos por categoría -->
+    <section class="proto-card" data-screen="table" hidden>
+      <h2>Tabla de supuestos</h2>
+      <p class="proto-sub">Valores por categoría de la propuesta (mínimo – máximo). Provisionales, con datos de ejemplo; los aprueban Álvaro Baudrit y Roberto Chiclote (PA-01 del brief).</p>
+      <div class="proto-info" id="global-values"></div>
+      <div class="proto-table-wrap"><table>
+        <thead><tr><th>Categoría</th><th>Probabilidad en 12 meses</th><th>Horas de caída</th><th>Otros costos directos</th><th>Horas fuera de horario</th><th>Horas para actuar</th><th>Equipo o licencia</th></tr></thead>
+        <tbody id="table-rows"></tbody>
+      </table></div>
+    </section>
+
+    <!-- HU03: resumen con la señal de ASM-01 -->
+    <section class="proto-card" data-screen="summary" hidden>
+      <h2>Resumen de la sesión</h2>
+      <p class="proto-sub">Señal de ASM-01: porcentaje de propuestas de prioridad alta calificadas «Creíble y lo usaría». Se confirma con 60% o más.</p>
+      <div class="proto-table-wrap"><table>
+        <thead><tr><th>Cliente</th><th>Altas calificadas</th><th>Creíble y lo usaría</th><th>Creíble, pero no lo usaría</th><th>No creíble</th><th>Propuestas ajustadas</th></tr></thead>
+        <tbody id="summary-rows"></tbody>
+      </table></div>
+      <p id="summary-empty" class="proto-empty" hidden>Todavía no ha calificado ninguna propuesta.</p>
+      <div class="panel-actions"><button type="button" class="proto-button proto-button--primary" id="export">Exportar resumen</button></div>
+    </section>
+  </main>
+
+  <dialog id="reason-dialog" aria-labelledby="reason-title">
+    <form method="dialog" id="reason-form">
+      <h3 id="reason-title">Motivo</h3>
+      <label for="reason-text">¿Qué no le convence del rango?</label>
+      <textarea id="reason-text" maxlength="300"></textarea>
+      <p class="muted">Por ejemplo: la probabilidad es muy alta, el cliente no pagaría eso por hora, falta un costo. No escriba nombres de clientes ni de personas.</p>
+      <p class="warn" id="reason-error" hidden>Escriba un motivo de al menos 10 caracteres.</p>
+      <div class="panel-actions">
+        <button type="button" class="proto-button" id="reason-cancel">Cancelar</button>
+        <button type="button" class="proto-button proto-button--primary" id="reason-save">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+<script>
+  // Datos ficticios: propuestas del ejemplo del v2 y tabla de supuestos provisional.
+  var DATA = {"globals": {"offHoursRate": [45, 65], "actionRate": [50, 70]}, "categories": {"unsupported_product": {"label": "Producto fuera de soporte", "probability": [10, 30], "downtimeHours": [4, 12], "otherCosts": [0, 2000], "offHoursHours": [6, 16], "actionHours": [16, 40], "equipmentCost": [0, 3000]}, "recurring_failure": {"label": "Falla recurrente en bitácoras", "probability": [40, 70], "downtimeHours": [2, 6], "otherCosts": [0, 500], "offHoursHours": [4, 12], "actionHours": [8, 24], "equipmentCost": [0, 1000]}, "data_loss": {"label": "Riesgo de pérdida de datos", "probability": [5, 20], "downtimeHours": [8, 24], "otherCosts": [1000, 10000], "offHoursHours": [8, 24], "actionHours": [8, 24], "equipmentCost": [0, 2000]}, "no_redundancy": {"label": "Componente crítico sin redundancia", "probability": [10, 25], "downtimeHours": [4, 16], "otherCosts": [0, 3000], "offHoursHours": [6, 16], "actionHours": [8, 16], "equipmentCost": [1000, 5000]}, "repeated_finding": {"label": "Hallazgo repetido sin atender", "probability": [20, 40], "downtimeHours": [2, 8], "otherCosts": [0, 500], "offHoursHours": [4, 10], "actionHours": [4, 16], "equipmentCost": [0, 500]}, "capacity_limit": {"label": "Capacidad al límite", "probability": [30, 60], "downtimeHours": [1, 4], "otherCosts": [0, 500], "offHoursHours": [2, 6], "actionHours": [4, 12], "equipmentCost": [0, 2000]}, "upcoming_expiration": {"label": "Vencimiento próximo", "probability": [50, 90], "downtimeHours": [1, 8], "otherCosts": [0, 1000], "offHoursHours": [2, 8], "actionHours": [2, 6], "equipmentCost": [500, 3000]}, "open_ticket": {"label": "Pendiente abierto en bitácora", "probability": [10, 30], "downtimeHours": [0, 2], "otherCosts": [0, 0], "offHoursHours": [1, 4], "actionHours": [2, 8], "equipmentCost": [0, 0]}, "confirmed_by_incident": {"label": "Hallazgo confirmado por incidente", "probability": [30, 50], "downtimeHours": [2, 6], "otherCosts": [0, 500], "offHoursHours": [2, 8], "actionHours": [4, 12], "equipmentCost": [0, 500]}, "pm_finding": {"label": "Otro hallazgo del preventivo", "probability": [5, 20], "downtimeHours": [0, 4], "otherCosts": [0, 500], "offHoursHours": [1, 4], "actionHours": [2, 8], "equipmentCost": [0, 500]}, "improvement": {"label": "Mejora sugerida", "probability": [0, 5], "downtimeHours": [0, 1], "otherCosts": [0, 0], "offHoursHours": [0, 2], "actionHours": [2, 8], "equipmentCost": [0, 0]}}, "clients": [{"id": "c1", "name": "Cliente Alfa", "hourlyCost": [400, 1200]}, {"id": "c2", "name": "Cliente Beta", "hourlyCost": null}, {"id": "c3", "name": "Cliente Gamma", "hourlyCost": [300, 900]}], "recommendations": [{"id": "c1-r01", "clientId": "c1", "priority": "high", "text": "Actualizar el sistema operativo de los servidores de base de datos a una versión con soporte vigente.", "risk": "Si no se actúa, una falla no tendrá parche del fabricante y pueden repetirse reinicios inesperados como el de septiembre.", "riskCategory": "unsupported_product"}, {"id": "c1-r05", "clientId": "c1", "priority": "high", "text": "Ampliar el volumen de registros del servidor de aplicaciones y activar la rotación automática de registros.", "risk": "Si no se actúa, el volumen se llenará de nuevo y el servicio se detendrá como en los dos incidentes de octubre.", "riskCategory": "recurring_failure"}, {"id": "c1-r02", "clientId": "c1", "priority": "high", "text": "Corregir la configuración de los respaldos nocturnos de la base de datos y verificar una restauración completa.", "risk": "Si no se actúa, una falla de la base de datos en una noche sin respaldo dejará al cliente sin una copia reciente para recuperarse.", "riskCategory": "data_loss"}, {"id": "c1-r03", "clientId": "c1", "priority": "high", "text": "Actualizar el firmware de los switches de núcleo a la versión vigente del fabricante.", "risk": "Si no se actúa, la red seguirá expuesta a errores ya corregidos por el fabricante, un hallazgo que se repite desde junio.", "riskCategory": "repeated_finding"}, {"id": "c1-r06", "clientId": "c1", "priority": "medium", "text": "Renovar el certificado digital del portal de clientes antes de su vencimiento en diciembre.", "risk": "Si no se actúa, los navegadores mostrarán el portal como no seguro y los usuarios del cliente no podrán entrar.", "riskCategory": "upcoming_expiration"}, {"id": "c1-r07", "clientId": "c1", "priority": "low", "text": "Documentar el procedimiento de reinicio ordenado de la plataforma.", "risk": "Si no se actúa, cada reinicio dependerá de la memoria de quien lo haga y tomará más tiempo recuperar el servicio.", "riskCategory": "improvement"}, {"id": "c2-r01", "clientId": "c2", "priority": "medium", "text": "Ampliar la capacidad del arreglo de discos principal antes del cierre de año.", "risk": "Si no se actúa, al ritmo de crecimiento actual el arreglo se llenará en unos cuatro meses y las aplicaciones no podrán escribir datos.", "riskCategory": "capacity_limit"}, {"id": "c2-r02", "clientId": "c2", "priority": "medium", "text": "Actualizar el firmware del controlador de red de los servidores de virtualización a la versión vigente.", "risk": "Si no se actúa, el error conocido de esa versión puede volver a cortar el enlace de red como en el incidente de agosto.", "riskCategory": "confirmed_by_incident"}, {"id": "c2-r03", "clientId": "c2", "priority": "medium", "text": "Renovar las licencias del antivirus de servidores antes de su vencimiento en diciembre.", "risk": "Si no se actúa, los servidores dejarán de recibir firmas nuevas y quedarán expuestos a amenazas recientes.", "riskCategory": "upcoming_expiration"}, {"id": "c2-r04", "clientId": "c2", "priority": "medium", "text": "Documentar el procedimiento de alta de usuarios en el directorio y cerrar la solicitud pendiente.", "risk": "Si no se actúa, las altas seguirán haciéndose sin un procedimiento común y aumentará el riesgo de permisos mal asignados.", "riskCategory": "open_ticket"}, {"id": "c2-r05", "clientId": "c2", "priority": "low", "text": "Configurar alertas automáticas de capacidad del arreglo de discos.", "risk": "Si no se actúa, el aumento de uso solo se detectará en el siguiente preventivo, cuando quede menos margen para reaccionar.", "riskCategory": "improvement"}, {"id": "c3-r01", "clientId": "c3", "priority": "high", "text": "Migrar los equipos de seguridad perimetral a una versión de firmware con soporte antes de marzo de 2027.", "risk": "Si no se actúa, el perímetro de la red dejará de recibir correcciones de seguridad del fabricante.", "riskCategory": "unsupported_product"}, {"id": "c3-r02", "clientId": "c3", "priority": "medium", "text": "Reemplazar las baterías del sistema de alimentación ininterrumpida del centro de datos.", "risk": "Si no se actúa, un corte eléctrico de más de unos minutos apagará los equipos sin un cierre ordenado.", "riskCategory": "pm_finding"}, {"id": "c3-r03", "clientId": "c3", "priority": "medium", "text": "Separar la red de invitados de la red administrativa en segmentos distintos.", "risk": "Si no se actúa, un equipo de un visitante podrá llegar a los sistemas administrativos del cliente.", "riskCategory": "pm_finding"}]};
+
+  var FIELDS = [
+    { key: "probability", label: "Probabilidad en 12 meses (%)", group: "category" },
+    { key: "downtimeHours", label: "Horas de caída", group: "category" },
+    { key: "clientHourlyCost", label: "Costo por hora de caída del cliente (USD)", group: "client" },
+    { key: "otherCosts", label: "Otros costos directos (USD)", group: "category" },
+    { key: "offHoursHours", label: "Horas de atención fuera de horario", group: "category" },
+    { key: "offHoursRate", label: "Tarifa fuera de horario (USD/h)", group: "global" },
+    { key: "actionHours", label: "Horas para actuar", group: "category" },
+    { key: "actionRate", label: "Tarifa de ejecución (USD/h)", group: "global" },
+    { key: "equipmentCost", label: "Equipo o licencia (USD)", group: "category" }
+  ];
+  var RATINGS = [
+    { value: "", label: "Sin calificar" },
+    { value: "credible_use", label: "Creíble y lo usaría" },
+    { value: "credible_no_use", label: "Creíble, pero no lo usaría" },
+    { value: "not_credible", label: "No creíble" }
+  ];
+  var PRIORITY = { high: "Alta", medium: "Media", low: "Baja" };
+  var state = { clientId: DATA.clients[0].id, onlyHigh: false, openId: null, overrides: {}, ratings: {}, pending: null };
+
+  function esc(text) { var d = document.createElement("div"); d.textContent = text == null ? "" : String(text); return d.innerHTML; }
+  function usd(n) { return Math.round(n).toLocaleString("en-US") + " USD"; }
+  function range(pair) { return usd(pair[0]) + " – " + usd(pair[1]); }
+  function client(id) { return DATA.clients.filter(function (c) { return c.id === id; })[0]; }
+
+  function baseValues(rec) {
+    var cat = DATA.categories[rec.riskCategory];
+    var c = client(rec.clientId);
+    return {
+      probability: cat.probability, downtimeHours: cat.downtimeHours, otherCosts: cat.otherCosts,
+      offHoursHours: cat.offHoursHours, actionHours: cat.actionHours, equipmentCost: cat.equipmentCost,
+      clientHourlyCost: c.hourlyCost, offHoursRate: DATA.globals.offHoursRate, actionRate: DATA.globals.actionRate
+    };
+  }
+  function values(rec) {
+    var v = baseValues(rec), o = state.overrides[rec.id] || {};
+    Object.keys(o).forEach(function (k) { v[k] = o[k]; });
+    return v;
+  }
+  // Rango bajo con todos los mínimos y rango alto con todos los máximos.
+  function compute(rec) {
+    var v = values(rec), out = { hasClientCost: !!v.clientHourlyCost };
+    function side(i) {
+      var p = v.probability[i] / 100;
+      var clientCost = v.clientHourlyCost ? p * (v.downtimeHours[i] * v.clientHourlyCost[i] + v.otherCosts[i]) : 0;
+      var gbmCost = p * (v.offHoursHours[i] * v.offHoursRate[i]);
+      var action = v.actionHours[i] * v.actionRate[i] + v.equipmentCost[i];
+      return { clientCost: clientCost, gbmCost: gbmCost, total: clientCost + gbmCost, action: action };
+    }
+    var lo = side(0), hi = side(1);
+    out.clientCost = [lo.clientCost, hi.clientCost];
+    out.gbmCost = [lo.gbmCost, hi.gbmCost];
+    out.total = [lo.total, hi.total];
+    out.action = [lo.action, hi.action];
+    if (out.total[0] > out.action[1]) { out.compare = { text: "No actuar cuesta más", cls: "tag--high" }; }
+    else if (out.total[1] < out.action[0]) { out.compare = { text: "Actuar cuesta más", cls: "tag--low" }; }
+    else { out.compare = { text: "Los rangos se cruzan", cls: "tag--neutral" }; }
+    return out;
+  }
+
+  function renderClients() {
+    var sel = document.getElementById("client");
+    sel.innerHTML = DATA.clients.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + "</option>"; }).join("");
+    sel.value = state.clientId;
+  }
+  function renderCost() {
+    var c = client(state.clientId);
+    document.getElementById("cost-title").textContent = "Costo de no actuar para " + c.name;
+    document.getElementById("client-hourly").textContent = c.hourlyCost
+      ? "Costo por hora de caída del cliente: " + range(c.hourlyCost)
+      : "Falta el costo por hora del cliente: se muestra solo el costo para GBM.";
+    var recs = DATA.recommendations.filter(function (r) { return r.clientId === state.clientId && (!state.onlyHigh || r.priority === "high"); });
+    document.getElementById("cost-empty").hidden = recs.length > 0;
+    document.getElementById("cost-rows").innerHTML = recs.map(function (r, i) {
+      var res = compute(r), rating = state.ratings[r.id] || {}, adjusted = !!state.overrides[r.id];
+      var notAct = res.hasClientCost
+        ? "<strong>" + range(res.total) + "</strong><div class=\"muted\">Cliente: " + range(res.clientCost) + "<br>GBM: " + range(res.gbmCost) + "</div>"
+        : "<strong>" + range(res.gbmCost) + "</strong><div class=\"muted\">Solo GBM</div><div class=\"warn\">Falta el costo por hora del cliente</div>";
+      var options = RATINGS.map(function (o) { return '<option value="' + o.value + '"' + (rating.value === o.value ? " selected" : "") + ">" + o.label + "</option>"; }).join("");
+      return "<tr>" +
+        "<td>" + (i + 1) + "</td>" +
+        '<td><span class="tag tag--' + r.priority + '">' + PRIORITY[r.priority] + "</span></td>" +
+        "<td>" + esc(r.text) + '<div class="risk">' + esc(r.risk) + '</div><div class="muted">Categoría: ' + esc(DATA.categories[r.riskCategory].label) + " · provisional" +
+          (adjusted ? ' <span class="tag tag--adjusted">Ajustada</span>' : "") + "</div></td>" +
+        '<td class="num">' + notAct + "</td>" +
+        '<td class="num">' + range(res.action) + "</td>" +
+        '<td><span class="tag ' + res.compare.cls + '">' + res.compare.text + "</span></td>" +
+        '<td><select class="proto-select" data-rate="' + esc(r.id) + '" aria-label="Calificación">' + options + "</select>" +
+          (rating.reason ? '<div class="muted">Motivo: ' + esc(rating.reason) + "</div>" : "") + "</td>" +
+        '<td><button type="button" class="proto-button" data-adjust="' + esc(r.id) + '">Ajustar supuestos</button></td>' +
+        "</tr>";
+    }).join("");
+    renderPanel();
+  }
+
+  function renderPanel() {
+    var panel = document.getElementById("panel");
+    var rec = DATA.recommendations.filter(function (r) { return r.id === state.openId; })[0];
+    if (!rec || rec.clientId !== state.clientId) { panel.hidden = true; return; }
+    panel.hidden = document.querySelector('main > section[data-screen="cost"]').hidden;
+    var res = compute(rec), v = values(rec), o = state.overrides[rec.id] || {};
+    document.getElementById("panel-meta").textContent = rec.text + " · Categoría: " + DATA.categories[rec.riskCategory].label;
+    document.getElementById("panel-result").innerHTML =
+      "<div>Costo de no actuar<strong>" + range(res.hasClientCost ? res.total : res.gbmCost) + "</strong></div>" +
+      "<div>Costo de actuar<strong>" + range(res.action) + "</strong></div>" +
+      "<div>Comparación<strong>" + res.compare.text + "</strong></div>";
+    var html = '<span class="head label">Supuesto</span><span class="head">Mínimo</span><span class="head">Máximo</span>';
+    FIELDS.forEach(function (f) {
+      var pair = v[f.key] || ["", ""], cls = o[f.key] ? ' class="is-adjusted"' : "";
+      html += '<span class="label">' + f.label + (o[f.key] ? ' <span class="tag tag--adjusted">Ajustado</span>' : "") + "</span>" +
+        '<input type="number" step="any"' + cls + ' data-field="' + f.key + '" data-i="0" value="' + pair[0] + '" aria-label="' + f.label + ', mínimo">' +
+        '<input type="number" step="any"' + cls + ' data-field="' + f.key + '" data-i="1" value="' + pair[1] + '" aria-label="' + f.label + ', máximo">';
+    });
+    document.getElementById("panel-fields").innerHTML = html;
+  }
+
+  function onFieldChange(input) {
+    var rec = DATA.recommendations.filter(function (r) { return r.id === state.openId; })[0];
+    var key = input.dataset.field;
+    var inputs = document.querySelectorAll('#panel-fields input[data-field="' + key + '"]');
+    var lo = parseFloat(inputs[0].value), hi = parseFloat(inputs[1].value);
+    var err = document.getElementById("panel-error");
+    var msg = null;
+    if (isNaN(lo) || isNaN(hi)) { msg = "Escriba el mínimo y el máximo."; }
+    else if (lo < 0 || hi < 0) { msg = "Los valores no pueden ser negativos."; }
+    else if (lo > hi) { msg = "El mínimo no puede ser mayor que el máximo."; }
+    else if (key === "probability" && hi > 100) { msg = "La probabilidad debe estar entre 0 y 100%."; }
+    if (msg) { err.textContent = msg; err.hidden = false; return; }
+    err.hidden = true;
+    var base = baseValues(rec)[key];
+    state.overrides[rec.id] = state.overrides[rec.id] || {};
+    if (base && base[0] === lo && base[1] === hi) { delete state.overrides[rec.id][key]; }
+    else { state.overrides[rec.id][key] = [lo, hi]; }
+    if (!Object.keys(state.overrides[rec.id]).length) { delete state.overrides[rec.id]; }
+    renderCost();
+  }
+
+  function renderTable() {
+    var g = DATA.globals;
+    document.getElementById("global-values").innerHTML =
+      "Valores generales: tarifa fuera de horario " + g.offHoursRate.join(" – ") + " USD/h · tarifa de ejecución " + g.actionRate.join(" – ") +
+      " USD/h · horizonte de 12 meses. El costo por hora de caída es de cada cliente.";
+    function r(p) { return p[0].toLocaleString("en-US") + " – " + p[1].toLocaleString("en-US"); }
+    document.getElementById("table-rows").innerHTML = Object.keys(DATA.categories).map(function (k) {
+      var c = DATA.categories[k];
+      return "<tr><td>" + esc(c.label) + "</td><td>" + r(c.probability) + " %</td><td>" + r(c.downtimeHours) + "</td><td>" + r(c.otherCosts) +
+        " USD</td><td>" + r(c.offHoursHours) + "</td><td>" + r(c.actionHours) + "</td><td>" + r(c.equipmentCost) + " USD</td></tr>";
+    }).join("");
+  }
+
+  function summaryRows() {
+    return DATA.clients.map(function (c) {
+      var highs = DATA.recommendations.filter(function (r) { return r.clientId === c.id && r.priority === "high"; });
+      var rated = highs.filter(function (r) { return state.ratings[r.id] && state.ratings[r.id].value; });
+      function count(v) { return rated.filter(function (r) { return state.ratings[r.id].value === v; }).length; }
+      var adjusted = DATA.recommendations.filter(function (r) { return r.clientId === c.id && state.overrides[r.id]; }).length;
+      return { client: c.name, highs: highs.length, rated: rated.length, use: count("credible_use"), noUse: count("credible_no_use"), not: count("not_credible"), adjusted: adjusted };
+    });
+  }
+  function pct(n, d) { return d ? Math.round((n / d) * 100) + "%" : "–"; }
+  function renderSummary() {
+    var rows = summaryRows(), anyRated = rows.some(function (r) { return r.rated > 0; });
+    document.getElementById("summary-empty").hidden = anyRated;
+    var tot = rows.reduce(function (a, r) { a.highs += r.highs; a.rated += r.rated; a.use += r.use; a.noUse += r.noUse; a.not += r.not; a.adjusted += r.adjusted; return a; },
+      { client: "Total", highs: 0, rated: 0, use: 0, noUse: 0, not: 0, adjusted: 0 });
+    document.getElementById("summary-rows").innerHTML = rows.concat([tot]).map(function (r) {
+      return "<tr><td>" + (r.client === "Total" ? "<strong>Total</strong>" : esc(r.client)) + "</td><td>" + r.rated + " de " + r.highs + "</td><td>" + r.use + " (" + pct(r.use, r.rated) +
+        ")</td><td>" + r.noUse + "</td><td>" + r.not + "</td><td>" + r.adjusted + "</td></tr>";
+    }).join("");
+  }
+
+  // Navegación y escenarios
+  var navButtons = document.querySelectorAll(".proto-nav button[data-screen]");
+  function showScreen(name) {
+    document.querySelectorAll("main > section[data-screen]").forEach(function (s) { if (s.id !== "panel") { s.hidden = s.dataset.screen !== name; } });
+    navButtons.forEach(function (b) { if (b.dataset.screen === name) { b.setAttribute("aria-current", "page"); } else { b.removeAttribute("aria-current"); } });
+    if (name === "summary") { renderSummary(); }
+    renderPanel();
+  }
+  function showScenario(name) {
+    document.querySelectorAll("[data-state]").forEach(function (b) { b.hidden = b.dataset.state !== name; });
+    if (name !== "normal") { state.openId = null; renderPanel(); }
+  }
+  navButtons.forEach(function (b) { b.addEventListener("click", function () { showScreen(b.dataset.screen); }); });
+  document.getElementById("scenario").addEventListener("change", function (e) { showScenario(e.target.value); });
+  document.getElementById("client").addEventListener("change", function (e) { state.clientId = e.target.value; state.openId = null; renderCost(); });
+  document.getElementById("only-high").addEventListener("change", function (e) { state.onlyHigh = e.target.checked; renderCost(); });
+
+  document.getElementById("cost-rows").addEventListener("click", function (e) {
+    var id = e.target.dataset && e.target.dataset.adjust;
+    if (id) { state.openId = id; document.getElementById("panel-error").hidden = true; renderPanel(); document.getElementById("panel").scrollIntoView({ behavior: "smooth" }); }
+  });
+  document.getElementById("cost-rows").addEventListener("change", function (e) {
+    var id = e.target.dataset && e.target.dataset.rate;
+    if (!id) { return; }
+    var value = e.target.value;
+    if (value === "credible_no_use" || value === "not_credible") {
+      state.pending = { id: id, value: value };
+      document.getElementById("reason-title").textContent = value === "not_credible" ? "Marcar como «No creíble»" : "Marcar como «Creíble, pero no lo usaría»";
+      document.getElementById("reason-text").value = "";
+      document.getElementById("reason-error").hidden = true;
+      document.getElementById("reason-dialog").showModal();
+    } else {
+      state.ratings[id] = { value: value };
+      renderCost();
+    }
+  });
+  document.getElementById("reason-cancel").addEventListener("click", function () { state.pending = null; document.getElementById("reason-dialog").close(); renderCost(); });
+  document.getElementById("reason-save").addEventListener("click", function () {
+    var text = document.getElementById("reason-text").value.trim();
+    if (text.length < 10) { document.getElementById("reason-error").hidden = false; return; }
+    state.ratings[state.pending.id] = { value: state.pending.value, reason: text };
+    state.pending = null;
+    document.getElementById("reason-dialog").close();
+    renderCost();
+  });
+  document.getElementById("panel-fields").addEventListener("change", function (e) { if (e.target.dataset.field) { onFieldChange(e.target); } });
+  document.getElementById("panel-reset").addEventListener("click", function () { delete state.overrides[state.openId]; document.getElementById("panel-error").hidden = true; renderCost(); });
+  document.getElementById("panel-close").addEventListener("click", function () { state.openId = null; renderPanel(); });
+  document.getElementById("export").addEventListener("click", function () {
+    var payload = { exportedAt: new Date().toISOString(), summary: summaryRows(), ratings: state.ratings, overrides: state.overrides };
+    var url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+    var a = document.createElement("a"); a.href = url; a.download = "resumen-calculadora.json"; a.click(); URL.revokeObjectURL(url);
+  });
+
+  renderClients(); renderCost(); renderTable();
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{
+  "generatedAt": "2026-10-15T14:00:00.000Z",
+  "criterion": "Criterio de prioridad (provisional): sesión anterior ficticia.",
+  "sdl": { "displayName": "SDL de prueba" },
+  "clients": [
+    { "id": "c1", "name": "Cliente Alfa", "segment": "Value", "lastSearchAt": "2026-10-15T14:00:00.000Z" },
+    { "id": "c2", "name": "Cliente Beta", "segment": "Value", "lastSearchAt": null },
+    { "id": "c3", "name": "Cliente Gamma", "segment": "Value", "lastSearchAt": null }
+  ],
+  "recommendations": [
+    {
+      "id": "c1-r01", "clientId": "c1", "priority": "high", "priorityReason": "Producto fuera de soporte",
+      "text": "Actualizar el sistema operativo de los servidores de base de datos a una versión con soporte vigente.",
+      "risk": "Si no se actúa, una falla no tendrá parche del fabricante.",
+      "isNew": true,
+      "sources": [{ "type": "MP", "reference": "MP-ALFA-2026-08", "date": "2026-08-18" }]
+    },
+    {
+      "id": "c1-r02", "clientId": "c1", "priority": "medium", "priorityReason": "Hallazgo del preventivo",
+      "text": "Revisar la ventana y la configuración de los respaldos nocturnos de la base de datos.",
+      "risk": "Si no se actúa, los respaldos seguirán fallando algunas noches.",
+      "isNew": true,
+      "sources": [{ "type": "MP", "reference": "MP-ALFA-2026-08", "date": "2026-08-18" }]
+    },
+    {
+      "id": "c1-r03", "clientId": "c1", "priority": "medium", "priorityReason": "Hallazgo del preventivo",
+      "text": "Actualizar el firmware de los switches de núcleo a la versión vigente.",
+      "risk": "Si no se actúa, los switches quedarán expuestos a errores ya corregidos por el fabricante.",
+      "isNew": true,
+      "sources": [{ "type": "MP", "reference": "MP-ALFA-2026-08", "date": "2026-08-18" }]
+    },
+    {
+      "id": "c1-r04", "clientId": "c1", "priority": "high", "priorityReason": "Hallazgo del preventivo",
+      "text": "Instalar el parche de seguridad de mayo en los servidores web.",
+      "risk": "Si no se actúa, los servidores web seguirán expuestos a vulnerabilidades conocidas.",
+      "isNew": true,
+      "sources": [{ "type": "MP", "reference": "MP-ALFA-2026-06", "date": "2026-06-16" }]
+    }
+  ]
+}

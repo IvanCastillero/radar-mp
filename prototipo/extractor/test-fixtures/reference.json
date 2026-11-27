@@ -1,0 +1,8 @@
+[
+  { "clientCode": "CLI-A", "text": "Actualizar el sistema operativo del servidor de aplicaciones, que está fuera de soporte." },
+  { "clientCode": "CLI-A", "text": "Ampliar la capacidad de almacenamiento del arreglo de discos antes del cierre de año." },
+  { "clientCode": "CLI-A", "text": "Reemplazar la fuente de poder redundante del chasis principal." },
+  { "clientCode": "CLI-A", "text": "Renovar el certificado digital del portal antes de su vencimiento." },
+  { "clientCode": "CLI-B", "text": "Cambiar el firmware del controlador de red a la versión vigente." },
+  { "clientCode": "CLI-B", "text": "Documentar el procedimiento de alta de usuarios." }
+]

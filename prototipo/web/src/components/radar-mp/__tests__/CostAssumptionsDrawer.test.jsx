@@ -1,0 +1,222 @@
+import React from "react";
+import { MemoryRouter, Route } from "react-router-dom";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as service from "api/services/radar-mp.service.js";
+import { resetMockStore } from "api/mocks/radar-mp/mock-store.js";
+import CostAssumptionsDrawer from "components/radar-mp/cost/CostAssumptionsDrawer.jsx";
+import ProposalsTab from "views/radar-mp/ProposalsTab.jsx";
+
+vi.mock("api/services/radar-mp.service.js", async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, saveCostAdjustment: vi.fn(actual.saveCostAdjustment) };
+});
+
+const FIELD_LABELS = [
+  "Probabilidad en 12 meses (%)",
+  "Horas de caída (h)",
+  "Costo por hora de caída del cliente (USD/h)",
+  "Otros costos directos (USD)",
+  "Horas extra de GBM (noches y fines de semana) (h)",
+  "Tarifa de horas extra de GBM (USD/h)",
+  "Horas para actuar (h)",
+  "Tarifa de ejecución (USD/h)",
+  "Equipo o licencia (USD)",
+];
+const DOWNTIME = "Horas de caída (h)";
+const HOURLY_COST = "Costo por hora de caída del cliente (USD/h)";
+const ACTION_HOURS = "Horas para actuar (h)";
+
+async function loadRow(clientId, id) {
+  const { recommendations } = await service.getCostEstimates(clientId);
+  return recommendations.find((row) => row.id === id);
+}
+
+const input = (label, bound) => screen.getByLabelText(`${label} ${bound}`);
+
+function typeValue(label, bound, value) {
+  fireEvent.change(input(label, bound), { target: { value } });
+}
+
+// Texto de cada resultado: valor central, «entre … y …» y, en «Si no se actúa», la línea de GBM.
+const noActionCost = () => screen.getByTestId("drawer-no-action-cost").textContent;
+const actionCost = () => screen.getByTestId("drawer-action-cost").textContent;
+const R01_NO_ACTION = "≈ 1,500 USDentre 160 y 4,920 USDPara GBM: ≈ 120 USD en horas extra";
+const R01_ACTION = "≈ 3,200 USDentre 800 y 5,800 USD";
+// Horas de caída máximas en 6: central 20 × (5 × 800 + 1000) / 100 = 1000; alto 30 × (6 × 1200 + 2000) / 100 = 2760.
+const R01_NO_ACTION_6H = "≈ 1,000 USDentre 160 y 2,760 USDPara GBM: ≈ 120 USD en horas extra";
+
+async function renderDrawer(clientId = "c1", id = "r01") {
+  const row = await loadRow(clientId, id);
+  const onClose = vi.fn();
+  render(<CostAssumptionsDrawer row={row} onClose={onClose} />);
+  return { row, onClose };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetMockStore({ latencyMs: 0, scenario: "normal", datasetName: "demo" });
+});
+
+describe("CostAssumptionsDrawer", () => {
+  it("TC-F1-76: muestra los nueve supuestos con su unidad, los valores efectivos, la ayuda y la nota", async () => {
+    await renderDrawer();
+
+    expect(screen.getByText("Ajustar supuestos")).toBeInTheDocument();
+    const labels = Array.from(document.querySelectorAll(".radar-mp-cost-form__row .ant-form-item-label"))
+      .map((label) => label.textContent);
+    expect(labels).toEqual(FIELD_LABELS);
+    expect(input(DOWNTIME, "Mínimo")).toHaveValue("4");
+    expect(input(DOWNTIME, "Máximo")).toHaveValue("12");
+    expect(input(HOURLY_COST, "Máximo")).toHaveValue("1200");
+    expect(screen.getByText(/Horas que el equipo de GBM trabajaría fuera de horario para atender la falla/)).toBeInTheDocument();
+    expect(screen.getByText(/Los ajustes valen solo para esta propuesta y solo durante la sesión/)).toBeInTheDocument();
+    expect(Array.from(document.querySelectorAll(".radar-mp-cost-result dt")).map((dt) => dt.textContent))
+      .toEqual(["Si no se actúa", "Si se actúa", "Balance"]);
+    expect(noActionCost()).toBe(R01_NO_ACTION);
+    expect(actionCost()).toBe(R01_ACTION);
+    expect(screen.getByText("Actuar cuesta más")).toBeInTheDocument();
+  });
+
+  it("TC-F1-76: precarga el valor ya ajustado, no el de la tabla", async () => {
+    const original = await loadRow("c1", "r01");
+    await service.saveCostAdjustment("r01", { ...original.tableAssumptions, downtimeHours: [2, 8] });
+
+    await renderDrawer();
+
+    expect(input(DOWNTIME, "Mínimo")).toHaveValue("2");
+    expect(input(DOWNTIME, "Máximo")).toHaveValue("8");
+  });
+
+  it("TC-F1-77: recalcula en menos de 1 segundo sin llamar al service", async () => {
+    await renderDrawer();
+
+    const start = performance.now();
+    typeValue(DOWNTIME, "Máximo", "6");
+    await waitFor(() => expect(noActionCost()).toBe(R01_NO_ACTION_6H));
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(service.saveCostAdjustment).not.toHaveBeenCalled();
+  });
+
+  it("TC-F1-78: un valor no válido muestra su mensaje y no se aplica", async () => {
+    await renderDrawer();
+
+    typeValue(ACTION_HOURS, "Mínimo", "50");
+    expect(await screen.findByText("El mínimo no puede ser mayor que el máximo.")).toBeInTheDocument();
+    expect(actionCost()).toBe(R01_ACTION);
+
+    typeValue("Probabilidad en 12 meses (%)", "Máximo", "150");
+    expect(await screen.findByText("La probabilidad debe estar entre 0 y 100%.")).toBeInTheDocument();
+    expect(noActionCost()).toBe(R01_NO_ACTION);
+  });
+
+  it("TC-F1-78: un campo vacío pide el mínimo y el máximo", async () => {
+    await renderDrawer();
+
+    typeValue(DOWNTIME, "Mínimo", "");
+
+    expect(await screen.findByText("Escriba el mínimo y el máximo.")).toBeInTheDocument();
+    expect(noActionCost()).toBe(R01_NO_ACTION);
+  });
+
+  it("TC-F1-79: marca los campos ajustados y los restablece a la tabla", async () => {
+    await renderDrawer();
+    expect(screen.queryByText("Ajustado")).toBeNull();
+
+    typeValue(DOWNTIME, "Máximo", "6");
+    typeValue("Equipo o licencia (USD)", "Máximo", "1000");
+    await waitFor(() => expect(screen.getAllByText("Ajustado")).toHaveLength(2));
+
+    fireEvent.click(screen.getByRole("button", { name: "Restablecer valores de la tabla" }));
+
+    await waitFor(() => expect(screen.queryByText("Ajustado")).toBeNull());
+    expect(input(DOWNTIME, "Máximo")).toHaveValue("12");
+    expect(noActionCost()).toBe(R01_NO_ACTION);
+    expect(actionCost()).toBe(R01_ACTION);
+  });
+
+  it("TC-F1-79: completar el costo por hora que falta incluye el costo del cliente", async () => {
+    await renderDrawer("c2", "r06");
+    expect(noActionCost()).toBe("Falta el costo por hora del clientePara GBM: ≈ 120 USD en horas extra");
+
+    typeValue(HOURLY_COST, "Mínimo", "100");
+    typeValue(HOURLY_COST, "Máximo", "100");
+
+    // Cliente: 10 × 4 × 100 / 100 = 40; central 20 × (8 × 100 + 1000) / 100 = 360; alto 30 × (12 × 100 + 2000) / 100 = 960.
+    await waitFor(() => expect(noActionCost()).toBe("≈ 360 USDentre 40 y 960 USDPara GBM: ≈ 120 USD en horas extra"));
+    expect(screen.getAllByText("Ajustado")).toHaveLength(1);
+  });
+});
+
+describe("ProposalsTab con el panel de ajuste", () => {
+  let currentSearch = "";
+
+  function renderTab(search) {
+    return render(
+      <MemoryRouter initialEntries={[`/main/radar-mp${search}`]}>
+        <ProposalsTab />
+        <Route
+          render={({ location }) => {
+            currentSearch = location.search;
+            return null;
+          }}
+        />
+      </MemoryRouter>,
+    );
+  }
+
+  it("TC-F1-80: Cerrar guarda los últimos valores válidos, no el inválido escrito al final", async () => {
+    const { container } = renderTab("?tab=propuestas&client=c1&rec=r01");
+    await screen.findByText("Ajustar supuestos", { selector: ".ant-drawer-title" });
+
+    typeValue(DOWNTIME, "Máximo", "6");
+    await waitFor(() => expect(noActionCost()).toBe(R01_NO_ACTION_6H));
+    typeValue(ACTION_HOURS, "Mínimo", "50");
+    await screen.findByText("El mínimo no puede ser mayor que el máximo.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+
+    await waitFor(() => expect(service.saveCostAdjustment).toHaveBeenCalledTimes(1));
+    const [id, saved] = service.saveCostAdjustment.mock.calls[0];
+    expect(id).toBe("r01");
+    expect(saved.downtimeHours).toEqual([4, 6]);
+    expect(saved.actionHours).toEqual([16, 40]);
+    expect(currentSearch).toBe("?tab=propuestas&client=c1");
+
+    const row = within(container.querySelector(".ant-table-tbody"));
+    expect(await row.findByText("Ajustada")).toBeInTheDocument();
+    expect(row.getByText("entre 160 y 2,760 USD")).toBeInTheDocument();
+  });
+
+  it("TC-F1-80: si el service rechaza, avisa y la fila conserva sus montos", async () => {
+    service.saveCostAdjustment.mockRejectedValueOnce({ apiMessage: "Los supuestos no son válidos." });
+    const { container } = renderTab("?tab=propuestas&client=c1&rec=r01");
+    await screen.findByText("Ajustar supuestos", { selector: ".ant-drawer-title" });
+
+    typeValue(DOWNTIME, "Máximo", "6");
+    await waitFor(() => expect(noActionCost()).toBe(R01_NO_ACTION_6H));
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+
+    expect(await screen.findByText("Los supuestos no son válidos.")).toBeInTheDocument();
+    const row = within(container.querySelector(".ant-table-tbody"));
+    expect(row.getByText("entre 160 y 4,920 USD")).toBeInTheDocument();
+    expect(row.queryByText("Ajustada")).toBeNull();
+  });
+
+  it("TC-F1-80: cerrar sin cambios no llama al service", async () => {
+    renderTab("?tab=propuestas&client=c1&rec=r01");
+    await screen.findByText("Ajustar supuestos", { selector: ".ant-drawer-title" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+
+    await waitFor(() => expect(currentSearch).toBe("?tab=propuestas&client=c1"));
+    expect(service.saveCostAdjustment).not.toHaveBeenCalled();
+  });
+
+  it("TC-F1-80: un rec que no existe no abre el panel", async () => {
+    renderTab("?tab=propuestas&client=c1&rec=zzz");
+    await screen.findByText("Propuestas para Cliente Alfa");
+
+    expect(screen.queryByText("Ajustar supuestos", { selector: ".ant-drawer-title" })).toBeNull();
+  });
+});

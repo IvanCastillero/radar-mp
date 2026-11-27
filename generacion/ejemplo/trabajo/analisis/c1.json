@@ -1,0 +1,95 @@
+{
+  "clientId": "c1",
+  "analyzedAt": "2026-11-12T15:00:00.000Z",
+  "sourcesRead": [
+    { "type": "MP", "reference": "MP-ALFA-2026-06", "date": "2026-06-16", "file": "MP_MP-ALFA-2026-06.md" },
+    { "type": "MP", "reference": "MP-ALFA-2026-08", "date": "2026-08-18", "file": "MP_MP-ALFA-2026-08.md" },
+    { "type": "MP", "reference": "MP-ALFA-2026-10", "date": "2026-10-20", "file": "MP_MP-ALFA-2026-10.md" },
+    { "type": "IN", "reference": "IN-000470", "date": "2026-09-10", "file": "IN_bitacora-2026-s2.csv" },
+    { "type": "IN", "reference": "IN-000412", "date": "2026-10-03", "file": "IN_bitacora-2026-s2.csv" },
+    { "type": "IN", "reference": "IN-000455", "date": "2026-10-21", "file": "IN_bitacora-2026-s2.csv" },
+    { "type": "SR", "reference": "SR-000901", "date": "2026-08-10", "file": "SR_bitacora-2026-s2.csv" },
+    { "type": "SR", "reference": "SR-000915", "date": "2026-10-28", "file": "SR_bitacora-2026-s2.csv" }
+  ],
+  "unreadable": [],
+  "proposals": [
+    {
+      "key": "so-bd-fuera-de-soporte",
+      "priority": "high",
+      "priorityReason": "Producto fuera de soporte",
+      "text": "Actualizar el sistema operativo de los servidores de base de datos a una versión con soporte vigente.",
+      "risk": "Si no se actúa, una falla no tendrá parche del fabricante y pueden repetirse reinicios inesperados como el de septiembre.",
+      "sources": [
+        { "type": "MP", "reference": "MP-ALFA-2026-10", "date": "2026-10-20" },
+        { "type": "IN", "reference": "IN-000470", "date": "2026-09-10" },
+        { "type": "MP", "reference": "MP-ALFA-2026-08", "date": "2026-08-18" },
+        { "type": "MP", "reference": "MP-ALFA-2026-06", "date": "2026-06-16" }
+      ],
+      "previousId": "c1-r01"
+    },
+    {
+      "key": "volumen-registros-lleno",
+      "priority": "high",
+      "priorityReason": "Falla recurrente en bitácoras",
+      "text": "Ampliar el volumen de registros del servidor de aplicaciones y activar la rotación automática de registros.",
+      "risk": "Si no se actúa, el volumen se llenará de nuevo y el servicio se detendrá como en los dos incidentes de octubre.",
+      "sources": [
+        { "type": "IN", "reference": "IN-000455", "date": "2026-10-21" },
+        { "type": "MP", "reference": "MP-ALFA-2026-10", "date": "2026-10-20" },
+        { "type": "IN", "reference": "IN-000412", "date": "2026-10-03" },
+        { "type": "MP", "reference": "MP-ALFA-2026-08", "date": "2026-08-18" }
+      ],
+      "previousId": null
+    },
+    {
+      "key": "respaldos-nocturnos-fallan",
+      "priority": "high",
+      "priorityReason": "Riesgo de pérdida de datos",
+      "text": "Corregir la configuración de los respaldos nocturnos de la base de datos y verificar una restauración completa.",
+      "risk": "Si no se actúa, una falla de la base de datos en una noche sin respaldo dejará al cliente sin una copia reciente para recuperarse.",
+      "sources": [
+        { "type": "SR", "reference": "SR-000915", "date": "2026-10-28" },
+        { "type": "MP", "reference": "MP-ALFA-2026-10", "date": "2026-10-20" },
+        { "type": "MP", "reference": "MP-ALFA-2026-08", "date": "2026-08-18" }
+      ],
+      "previousId": "c1-r02"
+    },
+    {
+      "key": "firmware-switches-nucleo",
+      "priority": "high",
+      "priorityReason": "Hallazgo repetido sin atender",
+      "text": "Actualizar el firmware de los switches de núcleo a la versión vigente del fabricante.",
+      "risk": "Si no se actúa, la red seguirá expuesta a errores ya corregidos por el fabricante, un hallazgo que se repite desde junio.",
+      "sources": [
+        { "type": "MP", "reference": "MP-ALFA-2026-10", "date": "2026-10-20" },
+        { "type": "MP", "reference": "MP-ALFA-2026-08", "date": "2026-08-18" },
+        { "type": "MP", "reference": "MP-ALFA-2026-06", "date": "2026-06-16" }
+      ],
+      "previousId": "c1-r03"
+    },
+    {
+      "key": "certificado-portal",
+      "priority": "medium",
+      "priorityReason": "Vencimiento próximo",
+      "text": "Renovar el certificado digital del portal de clientes antes de su vencimiento en diciembre.",
+      "risk": "Si no se actúa, los navegadores mostrarán el portal como no seguro y los usuarios del cliente no podrán entrar.",
+      "sources": [
+        { "type": "MP", "reference": "MP-ALFA-2026-10", "date": "2026-10-20" }
+      ],
+      "previousId": null
+    },
+    {
+      "key": "documentar-reinicio",
+      "priority": "low",
+      "priorityReason": "Mejora repetida sin atender",
+      "text": "Documentar el procedimiento de reinicio ordenado de la plataforma.",
+      "risk": "Si no se actúa, cada reinicio dependerá de la memoria de quien lo haga y tomará más tiempo recuperar el servicio.",
+      "sources": [
+        { "type": "MP", "reference": "MP-ALFA-2026-10", "date": "2026-10-20" },
+        { "type": "MP", "reference": "MP-ALFA-2026-08", "date": "2026-08-18" },
+        { "type": "MP", "reference": "MP-ALFA-2026-06", "date": "2026-06-16" }
+      ],
+      "previousId": null
+    }
+  ]
+}

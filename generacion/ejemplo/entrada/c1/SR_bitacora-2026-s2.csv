@@ -1,0 +1,3 @@
+ticket,fecha_apertura,estado,resumen,solicitante
+SR-000901,2026-08-10,Cerrado,Instalar el parche de seguridad de mayo en los servidores web,Ana Prueba
+SR-000915,2026-10-28,Abierto,Revisar la política y la ventana de respaldos nocturnos,Pedro Simulado

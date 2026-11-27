@@ -1,0 +1,4 @@
+ticket,fecha_apertura,estado,resumen,causa,reportado_por,correo
+IN-000470,2026-09-10,Cerrado,Reinicio inesperado del servidor de base de datos,Controlador de almacenamiento sin actualización para el sistema operativo,Ana Prueba,ana.prueba@ejemplo.test
+IN-000412,2026-10-03,Cerrado,Servicio de aplicaciones detenido,Volumen de registros lleno; se liberó espacio a mano,Ana Prueba,ana.prueba@ejemplo.test
+IN-000455,2026-10-21,Cerrado,Servicio de aplicaciones detenido,Volumen de registros lleno; se liberó espacio a mano,Pedro Simulado,pedro.simulado@ejemplo.test

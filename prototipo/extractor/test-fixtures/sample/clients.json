@@ -1,0 +1,4 @@
+[
+  { "code": "CLI-A", "name": "Cliente Alfa", "segment": "Value" },
+  { "code": "CLI-B", "name": "Cliente Beta", "segment": "Enterprise" }
+]

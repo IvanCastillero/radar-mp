@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+# Variables locales; solo .env.example va en git.
+.env*
+!.env.example
+# Escrituras parciales del extractor.
+*.part
+# Datos de la muestra: GBM Confidencial, nunca en git. Solo demo.json es ficticio.
+web/src/api/mocks/radar-mp/fixtures/*
+!web/src/api/mocks/radar-mp/fixtures/demo.json
+*.csv

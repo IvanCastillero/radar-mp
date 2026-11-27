@@ -1,0 +1,9 @@
+INFORME DE PREVENTIVO
+Fecha: 2026-08-21
+
+Recomendación:
+- Revisar la política de respaldos del servidor de base de datos.
+- Cambiar el firmware del controlador de red a la versión vigente.
+
+OBSERVACIONES:
+Los equipos se encuentran en buen estado.

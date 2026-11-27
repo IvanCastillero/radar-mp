@@ -1,0 +1,118 @@
+{
+  "createdAt": "2026-11-12T19:00:23.706Z",
+  "clients": [
+    {
+      "clientId": "c1",
+      "files": [
+        {
+          "file": "IN_bitacora-2026-s2.csv",
+          "type": "IN",
+          "reference": null,
+          "extension": ".csv",
+          "plainText": true,
+          "bytes": 565
+        },
+        {
+          "file": "MP_MP-ALFA-2026-06.md",
+          "type": "MP",
+          "reference": "MP-ALFA-2026-06",
+          "extension": ".md",
+          "plainText": true,
+          "bytes": 1078
+        },
+        {
+          "file": "MP_MP-ALFA-2026-08.md",
+          "type": "MP",
+          "reference": "MP-ALFA-2026-08",
+          "extension": ".md",
+          "plainText": true,
+          "bytes": 969
+        },
+        {
+          "file": "MP_MP-ALFA-2026-10.md",
+          "type": "MP",
+          "reference": "MP-ALFA-2026-10",
+          "extension": ".md",
+          "plainText": true,
+          "bytes": 1318
+        },
+        {
+          "file": "SR_bitacora-2026-s2.csv",
+          "type": "SR",
+          "reference": null,
+          "extension": ".csv",
+          "plainText": true,
+          "bytes": 252
+        }
+      ],
+      "counts": {
+        "MP": 3,
+        "IN": 1,
+        "SR": 1
+      }
+    },
+    {
+      "clientId": "c2",
+      "files": [
+        {
+          "file": "IN_incidentes-2026.csv",
+          "type": "IN",
+          "reference": null,
+          "extension": ".csv",
+          "plainText": true,
+          "bytes": 213
+        },
+        {
+          "file": "MP_MP-BETA-2026-07.md",
+          "type": "MP",
+          "reference": "MP-BETA-2026-07",
+          "extension": ".md",
+          "plainText": true,
+          "bytes": 680
+        },
+        {
+          "file": "MP_MP-BETA-2026-09.md",
+          "type": "MP",
+          "reference": "MP-BETA-2026-09",
+          "extension": ".md",
+          "plainText": true,
+          "bytes": 685
+        },
+        {
+          "file": "SR_solicitudes-2026.csv",
+          "type": "SR",
+          "reference": null,
+          "extension": ".csv",
+          "plainText": true,
+          "bytes": 262
+        }
+      ],
+      "counts": {
+        "MP": 2,
+        "IN": 1,
+        "SR": 1
+      }
+    },
+    {
+      "clientId": "c3",
+      "files": [
+        {
+          "file": "MP_MP-GAMMA-2026-10.md",
+          "type": "MP",
+          "reference": "MP-GAMMA-2026-10",
+          "extension": ".md",
+          "plainText": true,
+          "bytes": 686
+        }
+      ],
+      "counts": {
+        "MP": 1,
+        "IN": 0,
+        "SR": 0
+      }
+    }
+  ],
+  "warnings": [
+    "c3/notas-reunion.txt no empieza con MP_, IN_ o SR_; no se analiza"
+  ]
+}

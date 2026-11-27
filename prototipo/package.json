@@ -1,0 +1,9 @@
+{
+  "name": "radar-mp-prototipo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Prototipo radar-mp-lista-priorizada. No se promueve a QA ni a producción.",
+  "scripts": {
+    "test:ci": "npm --prefix web run test:ci"
+  }
+}

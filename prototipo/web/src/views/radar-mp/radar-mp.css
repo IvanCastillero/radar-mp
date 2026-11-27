@@ -1,0 +1,533 @@
+/*
+  Tokens de marca (sección 5.9 de la guía). Se declaran una sola vez aquí.
+  Los valores de respaldo son los oficiales (los tres primeros) o provisionales;
+  en el Hub los define el CSS global y el respaldo no se usa.
+  Los tonos suaves se derivan de los tokens con color-mix, sin colores nuevos.
+*/
+.radar-mp-root,
+.radar-mp-overlay {
+  --radar-mp-blue: var(--gbm-blue, #1964ff);
+  --radar-mp-dark-blue: var(--gbm-dark-blue, #080d2b);
+  --radar-mp-mint: var(--gbm-mint, #98f4b6);
+  --radar-mp-white: var(--gbm-white, #ffffff);
+  --radar-mp-text: var(--gbm-text-darker, #1a1f36);
+  --radar-mp-border: var(--gbm-border, #d9dce6);
+  --radar-mp-surface-alt: var(--gbm-surface-alt, #f4f6fb);
+  --radar-mp-error-bg: var(--gbm-error-bg, #fdecec);
+  --radar-mp-error-text: var(--gbm-error-text, #a8071a);
+  --radar-mp-blue-soft: color-mix(in srgb, var(--radar-mp-blue) 8%, var(--radar-mp-white));
+  --radar-mp-mint-soft: color-mix(in srgb, var(--radar-mp-mint) 35%, var(--radar-mp-white));
+  --radar-mp-muted: color-mix(in srgb, var(--radar-mp-text) 62%, var(--radar-mp-white));
+  --radar-mp-shadow: 0 1px 2px color-mix(in srgb, var(--radar-mp-dark-blue) 6%, transparent),
+    0 8px 24px color-mix(in srgb, var(--radar-mp-dark-blue) 6%, transparent);
+  font-family: "Chivo", Verdana, Arial, sans-serif;
+  color: var(--radar-mp-text);
+}
+
+.radar-mp-root {
+  background: var(--radar-mp-surface-alt);
+  min-height: 100vh;
+  padding-bottom: 32px;
+}
+
+/* Encabezado: azul GBM con los logos en blanco. */
+.radar-mp-header {
+  align-items: center;
+  background: linear-gradient(90deg, var(--radar-mp-blue), var(--radar-mp-dark-blue));
+  color: var(--radar-mp-white);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 14px 32px;
+}
+
+.radar-mp-header__brand,
+.radar-mp-header__aside {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+}
+
+.radar-mp-header__gbm {
+  display: block;
+  height: 30px;
+}
+
+.radar-mp-header__divider {
+  align-self: stretch;
+  background: color-mix(in srgb, var(--radar-mp-white) 40%, transparent);
+  width: 1px;
+}
+
+.radar-mp-header h1 {
+  color: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.radar-mp-header__caption {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.radar-mp-header__badge {
+  background: var(--radar-mp-mint);
+  border-radius: 12px;
+  color: var(--radar-mp-dark-blue);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 12px;
+  white-space: nowrap;
+}
+
+/* El archivo de Innovation Studio es negro sobre blanco: invertido queda blanco
+   sobre negro, y «screen» vuelve transparente el negro sobre el degradado. */
+.radar-mp-header__is {
+  display: block;
+  filter: invert(1);
+  height: 42px;
+  mix-blend-mode: screen;
+}
+
+/* Pestañas con forma de selector segmentado. */
+.radar-mp-tabs > .ant-tabs-bar {
+  border-bottom: none;
+  margin: 24px 32px 0;
+}
+
+.radar-mp-tabs .ant-tabs-nav-wrap {
+  background: var(--radar-mp-white);
+  border: 1px solid var(--radar-mp-border);
+  border-radius: 12px;
+  display: inline-block;
+  padding: 4px;
+}
+
+.radar-mp-tabs .ant-tabs-nav .ant-tabs-tab {
+  border-radius: 10px;
+  color: var(--radar-mp-muted);
+  font-weight: 700;
+  margin: 0;
+  padding: 8px 18px;
+}
+
+.radar-mp-tabs .ant-tabs-nav .ant-tabs-tab-active {
+  background: var(--radar-mp-blue);
+  color: var(--radar-mp-white);
+}
+
+.radar-mp-tabs .ant-tabs-ink-bar {
+  display: none !important;
+}
+
+/* Tarjetas. */
+.radar-mp-card {
+  background: var(--radar-mp-white);
+  border: 1px solid var(--radar-mp-border);
+  border-radius: 16px;
+  box-shadow: var(--radar-mp-shadow);
+  margin: 16px 32px;
+  padding: 28px 28px 20px;
+}
+
+.radar-mp-card h2 {
+  color: var(--radar-mp-dark-blue);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0 0 6px;
+}
+
+.radar-mp-subtitle {
+  color: var(--radar-mp-muted);
+  font-size: 14px;
+  margin: 0 0 20px;
+}
+
+.radar-mp-toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.radar-mp-state {
+  padding: 48px 0;
+  text-align: center;
+}
+
+.radar-mp-criterion {
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+/* Indicadores de la lista (total y por prioridad). */
+.radar-mp-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.radar-mp-kpi {
+  align-items: baseline;
+  background: var(--radar-mp-white);
+  border: 1px solid var(--radar-mp-border);
+  border-radius: 12px;
+  display: flex;
+  gap: 8px;
+  padding: 10px 18px;
+}
+
+.radar-mp-kpi__value {
+  color: var(--radar-mp-dark-blue);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.radar-mp-kpi__label {
+  color: var(--radar-mp-muted);
+  font-size: 14px;
+}
+
+.radar-mp-kpi--high .radar-mp-kpi__label,
+.radar-mp-kpi--medium .radar-mp-kpi__label,
+.radar-mp-kpi--low .radar-mp-kpi__label {
+  font-weight: 700;
+}
+
+.radar-mp-kpi--high .radar-mp-kpi__label::before,
+.radar-mp-kpi--medium .radar-mp-kpi__label::before,
+.radar-mp-kpi--low .radar-mp-kpi__label::before {
+  border-radius: 50%;
+  content: "";
+  display: inline-block;
+  height: 10px;
+  margin-right: 6px;
+  width: 10px;
+}
+
+.radar-mp-kpi--high .radar-mp-kpi__label { color: var(--radar-mp-error-text); }
+.radar-mp-kpi--high .radar-mp-kpi__label::before { background: var(--radar-mp-error-text); }
+.radar-mp-kpi--medium .radar-mp-kpi__label { color: var(--radar-mp-blue); }
+.radar-mp-kpi--medium .radar-mp-kpi__label::before { background: var(--radar-mp-blue); }
+.radar-mp-kpi--low .radar-mp-kpi__label { color: var(--radar-mp-dark-blue); }
+.radar-mp-kpi--low .radar-mp-kpi__label::before { background: var(--radar-mp-mint); }
+
+/* Tablas. */
+.radar-mp-root .ant-table-thead > tr > th {
+  background: var(--radar-mp-white);
+  color: var(--radar-mp-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.radar-mp-root .ant-table-tbody > tr > td {
+  vertical-align: top;
+}
+
+.radar-mp-row > td:first-child {
+  border-left: 4px solid transparent;
+}
+
+.radar-mp-row--high > td:first-child { border-left-color: var(--radar-mp-error-text); }
+.radar-mp-row--medium > td:first-child { border-left-color: var(--radar-mp-blue); }
+.radar-mp-row--low > td:first-child { border-left-color: var(--radar-mp-mint); }
+
+.radar-mp-rec-text {
+  color: var(--radar-mp-dark-blue);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* Frase de riesgo: recuadro con el tono de la prioridad. */
+.radar-mp-risk-box {
+  border-radius: 10px;
+  font-size: 13px;
+  margin-top: 8px;
+  padding: 8px 12px;
+}
+
+.radar-mp-risk-box--high { background: var(--radar-mp-error-bg); color: var(--radar-mp-error-text); }
+.radar-mp-risk-box--medium { background: var(--radar-mp-blue-soft); color: var(--radar-mp-dark-blue); }
+.radar-mp-risk-box--low,
+.radar-mp-risk-box--neutral { background: var(--radar-mp-mint-soft); color: var(--radar-mp-dark-blue); }
+
+.radar-mp-risk,
+.radar-mp-sources {
+  color: var(--radar-mp-muted);
+  font-size: 13px;
+}
+
+.radar-mp-risk {
+  margin-top: 6px;
+}
+
+.radar-mp-indicators {
+  margin-bottom: 16px;
+}
+
+.radar-mp-indicators .ant-card {
+  border-radius: 12px;
+}
+
+/* Etiquetas de prioridad y de estado: píldora con punto. */
+.radar-mp-tag {
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-weight: 700;
+  padding: 0 10px;
+}
+
+.radar-mp-tag::before {
+  border-radius: 50%;
+  content: "";
+  display: inline-block;
+  height: 7px;
+  margin-right: 6px;
+  vertical-align: middle;
+  width: 7px;
+}
+
+.radar-mp-tag--high {
+  background: var(--radar-mp-error-bg);
+  color: var(--radar-mp-error-text);
+}
+
+.radar-mp-tag--high::before { background: var(--radar-mp-error-text); }
+
+.radar-mp-tag--medium {
+  background: var(--radar-mp-blue-soft);
+  color: var(--radar-mp-blue);
+}
+
+.radar-mp-tag--medium::before { background: var(--radar-mp-blue); }
+
+.radar-mp-tag--low {
+  background: var(--radar-mp-mint-soft);
+  color: var(--radar-mp-dark-blue);
+}
+
+.radar-mp-tag--low::before { background: var(--radar-mp-mint); }
+
+.radar-mp-tag--neutral {
+  background: var(--radar-mp-surface-alt);
+  border-color: var(--radar-mp-border);
+  color: var(--radar-mp-text);
+}
+
+.radar-mp-tag--neutral::before { background: var(--radar-mp-border); }
+
+/* Etiqueta «Nueva»: azul GBM lleno, para distinguirla de las de prioridad. */
+.radar-mp-tag--new {
+  background: var(--radar-mp-blue);
+  color: var(--radar-mp-white);
+  margin-right: 8px;
+}
+
+.radar-mp-tag--new::before { background: var(--radar-mp-white); }
+
+/* Botón «Buscar propuestas» y fecha de la última búsqueda. */
+.radar-mp-search {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+
+.radar-mp-search__date {
+  color: var(--radar-mp-muted);
+  font-size: 14px;
+}
+
+/* Controles. */
+.radar-mp-root .ant-btn,
+.radar-mp-root .ant-select-selection,
+.radar-mp-overlay .ant-btn {
+  border-radius: 12px;
+}
+
+.radar-mp-root .ant-btn-primary,
+.radar-mp-overlay .ant-btn-primary {
+  background: var(--radar-mp-blue);
+  border-color: var(--radar-mp-blue);
+  font-weight: 700;
+}
+
+.radar-mp-root .ant-alert {
+  border-radius: 12px;
+}
+
+.radar-mp-overlay .ant-select-dropdown-menu-item {
+  font-size: 14px;
+}
+
+.radar-mp-overlay .ant-modal-content {
+  border-radius: 16px;
+}
+
+/* Calculadora del costo de no actuar (prefijo radar-mp-cost-). */
+.radar-mp-cost-cell {
+  min-width: 170px;
+}
+
+.radar-mp-cost-total {
+  color: var(--radar-mp-dark-blue);
+  font-weight: 700;
+}
+
+.radar-mp-cost-part,
+.radar-mp-cost-category {
+  color: var(--radar-mp-muted);
+  font-size: 12px;
+}
+
+.radar-mp-cost-category {
+  margin-top: 6px;
+}
+
+.radar-mp-cost-warning {
+  color: var(--radar-mp-error-text);
+  font-size: 12px;
+}
+
+.radar-mp-cost-link.ant-btn-link {
+  height: auto;
+  padding: 0;
+}
+
+.radar-mp-cost-adjusted {
+  background: var(--radar-mp-dark-blue);
+  border-color: var(--radar-mp-dark-blue);
+  color: var(--radar-mp-white);
+  margin-left: 8px;
+}
+
+.radar-mp-cost-result {
+  background: var(--radar-mp-blue-soft);
+  border-radius: 12px;
+  display: grid;
+  gap: 4px 16px;
+  grid-template-columns: max-content 1fr;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+}
+
+.radar-mp-cost-result dt {
+  color: var(--radar-mp-muted);
+}
+
+.radar-mp-cost-result dd {
+  font-weight: 700;
+  margin: 0;
+}
+
+.radar-mp-cost-form__head {
+  color: var(--radar-mp-muted);
+  display: grid;
+  font-size: 12px;
+  grid-template-columns: 1fr 96px 96px;
+}
+
+.radar-mp-cost-form__pair {
+  display: flex;
+  gap: 8px;
+}
+
+.radar-mp-cost-summary {
+  margin-top: 24px;
+}
+
+@media (max-width: 768px) {
+  .radar-mp-header {
+    padding: 12px 16px;
+  }
+
+  .radar-mp-header__divider,
+  .radar-mp-header__caption {
+    display: none;
+  }
+
+  .radar-mp-tabs > .ant-tabs-bar {
+    margin: 16px 16px 0;
+  }
+
+  .radar-mp-card {
+    margin: 16px;
+    padding: 16px;
+  }
+
+  .radar-mp-card h2 {
+    font-size: 20px;
+  }
+}
+
+/* Pestaña «Propuestas y costo» (versión 4). */
+.radar-mp-proposal-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.radar-mp-proposal-position {
+  color: var(--radar-mp-muted);
+  font-weight: 700;
+}
+
+.radar-mp-cost-notice {
+  color: var(--radar-mp-muted);
+  font-size: 13px;
+  margin: 8px 0 4px;
+}
+
+.radar-mp-cost-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.radar-mp-cost-actions .radar-mp-cost-adjusted {
+  margin-left: 0;
+}
+
+.radar-mp-cost-balance:focus {
+  outline: 2px solid var(--radar-mp-blue);
+  outline-offset: 2px;
+}
+
+.radar-mp-evaluation {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 190px;
+}
+
+.radar-mp-evaluation__question {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.radar-mp-evaluation__label {
+  color: var(--radar-mp-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.radar-mp-criterion-text {
+  margin: 0;
+  max-width: 420px;
+}

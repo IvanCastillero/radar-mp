@@ -1,0 +1,93 @@
+import React from "react";
+import PropTypes from "prop-types";
+import { Form, Input, Modal } from "antd";
+import { REASON_MAX, REASON_MIN, TEXTS } from "views/radar-mp/helpers.js";
+
+const TEXT = TEXTS.classification;
+
+// Se mide el texto sin espacios a los lados, igual que el service.
+function validateLength(rule, value, callback) {
+  const length = (value || "").trim().length;
+  // Vacío o solo espacios ya lo reporta la regla required; así el mensaje no sale dos veces.
+  if (length === 0) {
+    callback();
+    return;
+  }
+  if (length > REASON_MAX) {
+    callback(TEXT.reasonTooLong);
+    return;
+  }
+  callback(length < REASON_MIN ? TEXT.reasonInvalid : undefined);
+}
+
+/**
+ * Modal para escribir el motivo de «Incorrecta» o «Sin valor».
+ * @component
+ * @example
+ * <ReasonModal visible title="Marcar como «incorrecta»" confirmLoading={false} onCancel={close} onSubmit={save} />
+ * @param {object} props
+ * @param {boolean} props.visible Si el modal está abierto.
+ * @param {string} props.title Título del modal.
+ * @param {boolean} props.confirmLoading Mientras se guarda.
+ * @param {function(): void} props.onCancel Cierra sin guardar.
+ * @param {function(string): void} props.onSubmit Recibe el motivo sin espacios a los lados.
+ * @param {object} props.form Inyectado por Form.create.
+ */
+function ReasonModal({ visible, title, confirmLoading, onCancel, onSubmit, form }) {
+  const { getFieldDecorator, validateFields, resetFields } = form;
+
+  const handleCancel = () => {
+    resetFields();
+    onCancel();
+  };
+
+  const handleOk = () => {
+    validateFields((errors, values) => {
+      if (errors) {
+        return;
+      }
+      onSubmit(values.reason.trim());
+      resetFields();
+    });
+  };
+
+  return (
+    <Modal
+      className="radar-mp-overlay"
+      title={title}
+      visible={visible}
+      confirmLoading={confirmLoading}
+      destroyOnClose
+      okText={TEXT.save}
+      cancelText={TEXT.cancel}
+      onOk={handleOk}
+      onCancel={handleCancel}
+    >
+      <Form layout="vertical">
+        <Form.Item label={TEXT.reasonLabel} extra={TEXT.reasonHelp}>
+          {getFieldDecorator("reason", {
+            rules: [
+              { required: true, whitespace: true, message: TEXT.reasonInvalid },
+              { validator: validateLength },
+            ],
+          })(<Input.TextArea rows={3} />)}
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+ReasonModal.propTypes = {
+  visible: PropTypes.bool.isRequired,
+  title: PropTypes.string.isRequired,
+  confirmLoading: PropTypes.bool.isRequired,
+  onCancel: PropTypes.func.isRequired,
+  onSubmit: PropTypes.func.isRequired,
+  form: PropTypes.shape({
+    getFieldDecorator: PropTypes.func.isRequired,
+    validateFields: PropTypes.func.isRequired,
+    resetFields: PropTypes.func.isRequired,
+  }).isRequired,
+};
+
+export default Form.create({ name: "classificationReason" })(ReasonModal);

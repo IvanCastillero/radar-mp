@@ -1,0 +1,35 @@
+# Repositorio de Radar MP (Innovation Studio, GBM). Nada con datos reales de clientes,
+# personas ni grabaciones entra a git. Ver proto/00-seguimiento.md.
+
+# Sistema y dependencias
+.DS_Store
+node_modules/
+dist/
+coverage/
+.env*
+!.env.example
+
+# Configuración local de Claude Code (cada persona tiene la suya)
+.claude/settings.local.json
+
+# Material de investigación: entrevistas, grabaciones, transcripciones y mapas con personas reales
+Copia de GBM Mantenimiento Preventivo/
+*.vtt
+*.mp4
+*.m4a
+
+# Documentos fuente (PDF reales de preventivo y bitácoras). Solo la corrida de ejemplo es ficticia.
+*.pdf
+*.docx
+*.xlsx
+generacion/*
+!generacion/CLAUDE.md
+!generacion/ejemplo/
+!generacion/ejemplo/**
+
+# Datos del portal: solo los conjuntos ficticios van en git (prototipo/.gitignore lo detalla)
+prototipo/web/src/api/mocks/radar-mp/fixtures/session*.json
+
+# Contexto interno con nombres de colegas y estimaciones: no sale de GBM
+contexto/
+minutas/
