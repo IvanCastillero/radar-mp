@@ -49,7 +49,7 @@ Reemplaza las sesiones acompañadas de 30 minutos.
 | Validación con SDL | Recomendada, sin abrir | Plan de la semana, guion de entrevista, análisis de uso y respuestas, decisión | Sin abrir |
 | Arquitectura del MVP | No se abre todavía | SDD, modelado de amenazas, tarea programada, integraciones | Después de decidir ASM-01 y ASM-02 |
 
-**Regla de edición:** `prototipo/web/` no está en git, así que solo una sesión lo edita a la vez. La gestora registra aquí quién tiene el turno.
+**Regla de edición:** desde el 2026-11-27 el proyecto está en git. Cada sesión que edita código trabaja en su propia rama (`feat/...`), en un worktree, y se integra a `main` solo con permiso de Iván. Mientras alguna sesión trabaje directamente en la carpeta, sigue el turno de abajo.
 
 | Turno de edición en `prototipo/web/` | Desde |
 |---|---|
@@ -80,7 +80,7 @@ Reemplaza las sesiones acompañadas de 30 minutos.
 | PA-01 | Quién aprueba la desviación del PDD y cuándo | Iván Castillero, con Roberto Chiclote | |
 | Q-02 y Q-C02 | Quién borra los PDF reales, los datos y los CSV al cerrar, y con qué evidencia | Iván Castillero | |
 | PA-10 | Guardar historial de clasificaciones o solo la última | Iván Castillero | Con backend, guardar el historial cuesta poco |
-| — | Crear un repositorio git (local o del equipo) para trabajar en ramas | Iván Castillero | Recomendado antes de que el dev reciba el código; requiere permiso |
+| — | Repositorio git | Iván Castillero | **Hecho el 2026-11-27:** privado en github.com/IvanCastillero/radar-mp, rama `main`. Quedan fuera los datos reales, las entrevistas, las transcripciones, `contexto/` y `minutas/`. La guía de GBM pide Azure DevOps; si el proyecto pasa a MVP, se migra allá. |
 
 ## 6. Plan por sprints (propuesto, fechas por confirmar)
 
