@@ -62,7 +62,7 @@ describe("recorrido de la calculadora", () => {
 
     await waitFor(() => expect(window.location.search).toBe("?tab=propuestas&client=c1&rec=r01"));
     fireEvent.change(await screen.findByLabelText("Horas de caída (h) Máximo"), { target: { value: "6" } });
-    await waitFor(() => expect(screen.getByTestId("drawer-no-action-cost")).toHaveTextContent("entre 160 y 2,760 USD"));
+    await waitFor(() => expect(screen.getByTestId("drawer-no-action-cost")).toHaveTextContent("Escenario bajo: 160 USD · alto: 2,760 USD"));
     fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
 
     await waitFor(() => expect(window.location.search).toBe("?tab=propuestas&client=c1"));
@@ -124,7 +124,7 @@ describe("recorrido de la calculadora", () => {
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Solo prioridad alta" }));
     expect(document.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(1);
-    // En «Si no se actúa» y en «Balance».
+    // En la pérdida esperada y en «Balance».
     expect(within(tableRow("Migrar la plataforma")).getAllByText("Falta el costo por hora del cliente")).toHaveLength(2);
 
     await chooseOption(document.querySelector(".radar-mp-toolbar"), "Cliente Gamma");

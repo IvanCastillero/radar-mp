@@ -68,7 +68,7 @@ function renderNoAction(row, onAdjust) {
   }
   return (
     <div>
-      <CostCell cost={row.estimate.clientCost} gbmCost={row.estimate.gbmCost} />
+      <CostCell cost={row.estimate.clientCost} failure={row.estimate.failure} gbmCost={row.estimate.gbmCost} />
       <div className="radar-mp-cost-category">{COST_TEXT.category(row.categoryLabel)}</div>
       <div className="radar-mp-cost-actions">
         <Button type="link" className="radar-mp-cost-link" onClick={() => onAdjust(row.id)}>
@@ -273,6 +273,20 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
         <Button type="link" className="radar-mp-cost-link" onClick={() => setTableVisible(true)}>
           {COST_TEXT.viewTable}
         </Button>
+        {" · "}
+        <Popover
+          content={(
+            <ol className="radar-mp-cost-guide">
+              {COST_TEXT.howToReadPoints.map((point) => <li key={point}>{point}</li>)}
+            </ol>
+          )}
+          title={COST_TEXT.howToRead}
+          trigger="click"
+          placement="bottomLeft"
+          overlayClassName="radar-mp-overlay"
+        >
+          <Button type="link" className="radar-mp-cost-link">{COST_TEXT.howToRead}</Button>
+        </Popover>
       </p>
       {data.costs && (
         <p className={hourlyCost ? "radar-mp-subtitle" : "radar-mp-cost-warning"}>

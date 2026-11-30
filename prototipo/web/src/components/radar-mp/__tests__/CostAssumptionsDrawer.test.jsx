@@ -13,7 +13,7 @@ vi.mock("api/services/radar-mp.service.js", async (importOriginal) => {
 });
 
 const FIELD_LABELS = [
-  "Probabilidad en 12 meses (%)",
+  "Probabilidad de que ocurra la falla en 12 meses (%)",
   "Horas de caída (h)",
   "Costo por hora de caída del cliente (USD/h)",
   "Otros costos directos (USD)",
@@ -38,13 +38,14 @@ function typeValue(label, bound, value) {
   fireEvent.change(input(label, bound), { target: { value } });
 }
 
-// Texto de cada resultado: valor central, «entre … y …» y, en «Si no se actúa», la línea de GBM.
+// Texto de cada resultado (5.3): valor central, desglose, escenarios y, en la pérdida esperada, la línea de GBM.
 const noActionCost = () => screen.getByTestId("drawer-no-action-cost").textContent;
 const actionCost = () => screen.getByTestId("drawer-action-cost").textContent;
-const R01_NO_ACTION = "≈ 1,500 USDentre 160 y 4,920 USDPara GBM: ≈ 120 USD en horas extra";
-const R01_ACTION = "≈ 3,200 USDentre 800 y 5,800 USD";
+const R01_NO_ACTION = "≈ 1,500 USDProbabilidad de que ocurra: ≈ 20 % · Si ocurre: ≈ 7,400 USDEscenario bajo: 160 USD · alto: 4,920 USDPara GBM: ≈ 120 USD esperados en horas extra";
+const R01_ACTION = "≈ 3,200 USDEscenario bajo: 800 USD · alto: 5,800 USD";
 // Horas de caída máximas en 6: central 20 × (5 × 800 + 1000) / 100 = 1000; alto 30 × (6 × 1200 + 2000) / 100 = 2760.
-const R01_NO_ACTION_6H = "≈ 1,000 USDentre 160 y 2,760 USDPara GBM: ≈ 120 USD en horas extra";
+// Impacto central si ocurre: 5 × 800 + 1000 = 5000.
+const R01_NO_ACTION_6H = "≈ 1,000 USDProbabilidad de que ocurra: ≈ 20 % · Si ocurre: ≈ 5,000 USDEscenario bajo: 160 USD · alto: 2,760 USDPara GBM: ≈ 120 USD esperados en horas extra";
 
 async function renderDrawer(clientId = "c1", id = "r01") {
   const row = await loadRow(clientId, id);
@@ -72,10 +73,21 @@ describe("CostAssumptionsDrawer", () => {
     expect(screen.getByText(/Horas que el equipo de GBM trabajaría fuera de horario para atender la falla/)).toBeInTheDocument();
     expect(screen.getByText(/Los ajustes valen solo para esta propuesta y solo durante la sesión/)).toBeInTheDocument();
     expect(Array.from(document.querySelectorAll(".radar-mp-cost-result dt")).map((dt) => dt.textContent))
-      .toEqual(["Si no se actúa", "Si se actúa", "Balance"]);
+      .toEqual(["Pérdida esperada si no se actúa (12 meses)", "Inversión para actuar", "Balance"]);
     expect(noActionCost()).toBe(R01_NO_ACTION);
     expect(actionCost()).toBe(R01_ACTION);
     expect(screen.getByText("Actuar cuesta más")).toBeInTheDocument();
+  });
+
+  it("TC-F1-148: el resultado usa los nombres de columna y cada campo tiene su ayuda (5.3)", async () => {
+    await renderDrawer();
+
+    expect(screen.getByTestId("drawer-no-action-cost")).toHaveTextContent("Probabilidad de que ocurra: ≈ 20 % · Si ocurre: ≈ 7,400 USD");
+    const helps = Array.from(document.querySelectorAll(".radar-mp-cost-form__row .ant-form-extra")).map((help) => help.textContent);
+    expect(helps).toHaveLength(9);
+    expect(helps[0]).toBe("Si no se actúa, qué tan probable es que en 12 meses pase lo que dice la frase de riesgo. Por ejemplo, 5 – 20 es entre 1 de cada 20 y 1 de cada 5.");
+    expect(helps[2]).toMatch(/^Lo que le cuesta al cliente una hora sin servicio/);
+    expect(helps[8]).toBe("Compras necesarias para hacer la propuesta: equipo, licencias o renovaciones.");
   });
 
   it("TC-F1-76: precarga el valor ya ajustado, no el de la tabla", async () => {
@@ -105,7 +117,7 @@ describe("CostAssumptionsDrawer", () => {
     expect(await screen.findByText("El mínimo no puede ser mayor que el máximo.")).toBeInTheDocument();
     expect(actionCost()).toBe(R01_ACTION);
 
-    typeValue("Probabilidad en 12 meses (%)", "Máximo", "150");
+    typeValue("Probabilidad de que ocurra la falla en 12 meses (%)", "Máximo", "150");
     expect(await screen.findByText("La probabilidad debe estar entre 0 y 100%.")).toBeInTheDocument();
     expect(noActionCost()).toBe(R01_NO_ACTION);
   });
@@ -137,13 +149,14 @@ describe("CostAssumptionsDrawer", () => {
 
   it("TC-F1-79: completar el costo por hora que falta incluye el costo del cliente", async () => {
     await renderDrawer("c2", "r06");
-    expect(noActionCost()).toBe("Falta el costo por hora del clientePara GBM: ≈ 120 USD en horas extra");
+    expect(noActionCost()).toBe("Falta el costo por hora del clienteProbabilidad de que ocurra: ≈ 20 %Para GBM: ≈ 120 USD esperados en horas extra");
 
     typeValue(HOURLY_COST, "Mínimo", "100");
     typeValue(HOURLY_COST, "Máximo", "100");
 
     // Cliente: 10 × 4 × 100 / 100 = 40; central 20 × (8 × 100 + 1000) / 100 = 360; alto 30 × (12 × 100 + 2000) / 100 = 960.
-    await waitFor(() => expect(noActionCost()).toBe("≈ 360 USDentre 40 y 960 USDPara GBM: ≈ 120 USD en horas extra"));
+    // Impacto central si ocurre: 8 × 100 + 1000 = 1800.
+    await waitFor(() => expect(noActionCost()).toBe("≈ 360 USDProbabilidad de que ocurra: ≈ 20 % · Si ocurre: ≈ 1,800 USDEscenario bajo: 40 USD · alto: 960 USDPara GBM: ≈ 120 USD esperados en horas extra"));
     expect(screen.getAllByText("Ajustado")).toHaveLength(1);
   });
 });
@@ -185,7 +198,7 @@ describe("ProposalsTab con el panel de ajuste", () => {
 
     const row = within(container.querySelector(".ant-table-tbody"));
     expect(await row.findByText("Ajustada")).toBeInTheDocument();
-    expect(row.getByText("entre 160 y 2,760 USD")).toBeInTheDocument();
+    expect(row.getByText("Escenario bajo: 160 USD · alto: 2,760 USD")).toBeInTheDocument();
   });
 
   it("TC-F1-80: si el service rechaza, avisa y la fila conserva sus montos", async () => {
@@ -199,7 +212,7 @@ describe("ProposalsTab con el panel de ajuste", () => {
 
     expect(await screen.findByText("Los supuestos no son válidos.")).toBeInTheDocument();
     const row = within(container.querySelector(".ant-table-tbody"));
-    expect(row.getByText("entre 160 y 4,920 USD")).toBeInTheDocument();
+    expect(row.getByText("Escenario bajo: 160 USD · alto: 4,920 USD")).toBeInTheDocument();
     expect(row.queryByText("Ajustada")).toBeNull();
   });
 
