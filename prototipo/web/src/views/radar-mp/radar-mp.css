@@ -550,3 +550,44 @@
   margin: 0;
   max-width: 420px;
 }
+
+/* Revisión 5.3: guía y significado de las columnas de la calculadora. */
+.radar-mp-cost-guide {
+  margin: 0;
+  max-width: 460px;
+  padding-left: 20px;
+}
+
+.radar-mp-cost-guide li + li {
+  margin-top: 6px;
+}
+
+.radar-mp-cost-meaning-title {
+  margin: 16px 0 8px;
+}
+
+.radar-mp-cost-meaning {
+  display: grid;
+  gap: 4px 16px;
+  grid-template-columns: max-content 1fr;
+  margin: 0;
+}
+
+.radar-mp-cost-meaning dt {
+  font-weight: 700;
+}
+
+.radar-mp-cost-meaning dd {
+  color: var(--radar-mp-muted);
+  margin: 0;
+}
+
+/* Revisión 5.3: el desglose necesita más ancho, y el balance no invade «Tu evaluación». */
+.radar-mp-cost-cell {
+  min-width: 220px;
+}
+
+.radar-mp-cost-balance.ant-tag {
+  max-width: 150px;
+  white-space: normal;
+}

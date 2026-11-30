@@ -1,6 +1,6 @@
 # Especificación del prototipo: radar-mp-lista-priorizada
 
-Versión 5.2 (2026-11-27). La 5.2 corrige la 5.1 con la segunda auditoría de seguridad (sección 10, V10), que prevalece sobre V1 a V9 donde las contradice. La 5.1 corrigió la 5 con la primera auditoría (V9). La 5 prepara el sitio para una semana de uso libre con 5 SDL, publicado en el sandbox de AWS con datos ficticios: su especificación es la sección 10 y prevalece sobre las secciones 1 a 9 donde las contradice. Encargo de origen: `proto/encargos/2026-11-27-plataforma-v5.md`.
+Versión 5.3 (2026-11-30). La 5.3 cambia los textos de la calculadora para que se entienda sola (sección 11) y prevalece sobre las secciones 9 y 10 donde las contradice. Versión 5.2 (2026-11-27). La 5.2 corrige la 5.1 con la segunda auditoría de seguridad (sección 10, V10), que prevalece sobre V1 a V9 donde las contradice. La 5.1 corrigió la 5 con la primera auditoría (V9). La 5 prepara el sitio para una semana de uso libre con 5 SDL, publicado en el sandbox de AWS con datos ficticios: su especificación es la sección 10 y prevalece sobre las secciones 1 a 9 donde las contradice. Encargo de origen: `proto/encargos/2026-11-27-plataforma-v5.md`.
 
 Versión 4 (2026-11-14). Reemplaza a la versión 3 aprobada el 2026-11-12; los cambios están en la sección 8. La 2.1 retira la HU03 y la pestaña Aviso por correo. La 3 une la calculadora del costo de no actuar (feature F02) al portal en un solo prototipo: su especificación es la sección 9. La 4 une las pestañas Propuestas y Costo de no actuar en una sola, «Propuestas y costo», y cambia cómo se muestra y se compara el costo (decisiones D-C15 a D-C22).
 
@@ -1016,3 +1016,111 @@ Origen: segunda pasada del subagente `proto-auditor` sobre la 5.1 construida (20
 - **CA-V28** Un evento con `recommendationId` o `clientId` ajeno al código responde 404 y no se guarda ni cuenta en el tope.
 - **CA-V29** El service y la Lambda limpian el motivo con la misma regla (D-V35); un motivo con U+200B, U+FEFF o U+2028 se guarda sin esos caracteres en los dos lados.
 - **CA-V30** La búsqueda guarda y muestra la hora del servidor aunque el cliente mande otra.
+
+## 11. Revisión 5.3: la calculadora se entiende sola
+
+Pedido de Iván Castillero (2026-11-30): en la pestaña «Propuestas y costo» no se entendía qué son los montos («≈ 1,500 USD, ¿se pierden, se invierten, se ofrecen?»), qué mide la probabilidad («¿probabilidad de qué?») ni qué cubre cada categoría. La 5.3 cambia **textos y cómo se presentan los números**. No cambia los supuestos, las categorías, el balance ni el CSV. Prevalece sobre las secciones 9 y 10 donde las contradice. La hace la sesión de la calculadora, en la rama `feat/calculadora-textos-5-3`, que parte de la 5.2.
+
+### 11.1 Decisiones
+
+| ID | Decisión | Por qué |
+|---|---|---|
+| D-C23 | **Columnas con nombre propio.** «Si no se actúa» pasa a ser «Pérdida esperada si no se actúa (12 meses)» y «Si se actúa», «Inversión para actuar». «Propuesta», «Balance» y «Tu evaluación» no cambian. El panel de ajuste usa los mismos nombres en su resultado. | El nombre dice qué es el número: una pérdida promedio del cliente o lo que cuesta hacer la propuesta. |
+| D-C24 | **Desglose de la pérdida esperada.** `calculateCost` agrega `failure: { probability: { low, central, high }, impact: { low, central, high } | null }`, donde `probability` son los valores del supuesto (el central es su punto medio) e `impact` es lo que le costaría al cliente si la falla ocurre: `downtimeHours × hourlyCost + otherCosts`, sin redondear la probabilidad. Sin costo por hora, `impact` es `null`. La celda muestra la línea «Probabilidad de que ocurra: {p} · Si ocurre: {impacto}». Sin costo por hora, solo «Probabilidad de que ocurra: {p}». | La pérdida esperada es probabilidad × costo si ocurre. Mostrar los dos factores la vuelve entendible y deja ver los riesgos poco probables pero graves, que el promedio esconde. |
+| D-C25 | **Rango con palabras.** «entre {bajo} y {alto} USD» pasa a ser «Escenario bajo: {bajo} USD · alto: {alto} USD», en las dos columnas de costo y en el panel. | «Entre» no decía de dónde salen los extremos. |
+| D-C26 | **Ayuda en cada supuesto.** Cada uno de los nueve campos del panel lleva una ayuda de una línea (`Form.Item` con `extra`). La probabilidad pasa a llamarse «Probabilidad de que ocurra la falla en 12 meses (%)». La tabla de supuestos agrega la columna «Qué cubre», con la descripción de cada categoría, y debajo de la tabla, «Qué significa cada columna», con las mismas ayudas. Las descripciones viven en `helpers.js` (`TEXTS.cost.categoryDescriptions`), no en el conjunto de datos. | No se cambia el contrato de datos con los skills ni con el backend. |
+| D-C27 | **«Cómo leer esta tabla».** Junto a «Ver la tabla de supuestos», un enlace abre un `Popover` con la guía de 7 puntos de la sección 11.3. No registra eventos. | La guía está a un clic, sin ocupar espacio en la tabla. |
+| D-C28 | **Balance y GBM con los nombres nuevos.** El tooltip del balance compara la pérdida esperada con la inversión y agrega lo que costaría la falla si ocurre. La línea de GBM dice «Para GBM: ≈ {monto} esperados en horas extra». | Mismo vocabulario en toda la pantalla. |
+
+### 11.2 Contratos
+
+**`calculateCost(assumptions)`** agrega `failure`, y lo demás no cambia:
+
+```text
+failure.probability = { low: probability[0], central: m(probability), high: probability[1] }
+failure.impact.low/high = downtimeHours[i] × hourlyCost[i] + otherCosts[i]       (null sin hourlyCost)
+failure.impact.central  = Math.round(m(downtimeHours) × m(hourlyCost) + m(otherCosts))
+```
+
+Se cumple, salvo el redondeo, que `clientCost.central = m(probability) × failure.impact.central / 100`. Con la tabla de `demo.json` y `hourlyCost` de `[400, 1200]`: en `unsupported_product`, `probability` es 10 – 20 – 30 e `impact` es 1,600 – 7,400 – 16,400. En `recurring_failure`, 40 – 55 – 70 y 800 – 3,450 – 7,700. En `data_loss`, 5 – 12.5 – 20 y 4,200 – 18,300 – 38,800.
+
+**Formatos nuevos** (`calculate-cost.js`):
+
+| Función | Entrada | Salida |
+|---|---|---|
+| `formatApproxPercent(p)` | `20`, `12.5`, `55` | `"≈ 20 %"`, `"≈ 12.5 %"`, `"≈ 55 %"` (entero si lo es; si no, un decimal) |
+| `formatScenarioUsd({ low, high })` | `{ low: 160, high: 4920 }` | `"Escenario bajo: 160 USD · alto: 4,920 USD"` |
+
+`formatBetweenUsd` se retira. El service, el CSV, los eventos y el backend no cambian.
+
+### 11.3 Textos exactos
+
+**Columnas:** «Propuesta», «Pérdida esperada si no se actúa (12 meses)», «Inversión para actuar», «Balance», «Tu evaluación».
+
+**Celda de pérdida esperada** (en este orden):
+1. «≈ {central} USD»
+2. «Probabilidad de que ocurra: {p} · Si ocurre: {impacto}» (sin costo por hora: «Probabilidad de que ocurra: {p}»). `{p}` usa `formatApproxPercent` y `{impacto}`, `formatApproxUsd`.
+3. «Escenario bajo: {bajo} USD · alto: {alto} USD»
+4. «Para GBM: ≈ {monto} esperados en horas extra»
+5. La categoría, «Ajustar supuestos» y «Ajustada», sin cambios.
+
+Sin costo por hora, la línea 1 sigue siendo «Falta el costo por hora del cliente» y la línea 3 no aparece.
+
+**Celda de inversión:** «≈ {central} USD» y «Escenario bajo: {bajo} USD · alto: {alto} USD».
+
+**Tooltip del balance:** «Compara la pérdida esperada para el cliente si no se actúa (≈ {A}) con la inversión para actuar (≈ {B}): {N} veces. Si la falla ocurre, al cliente le costaría ≈ {C}. Cada valor usa el punto medio de cada supuesto. Las horas extra de GBM no entran en el balance.» Sin cociente, la frase de las veces termina en «(≈ {B}).». El texto sin costo por hora no cambia.
+
+**Enlace y guía «Cómo leer esta tabla»** (`Popover`, lista numerada):
+1. «Pérdida esperada si no se actúa: lo que el cliente perdería en promedio en 12 meses si no hace nada. Es la probabilidad de la falla por lo que costaría si ocurre.»
+2. «Si ocurre: lo que le costaría al cliente la falla el día que pase. Sirve para hablar de riesgos poco probables pero graves.»
+3. «Inversión para actuar: lo que cuesta hacer la propuesta, en horas de trabajo y compras.»
+4. «Balance: compara la pérdida esperada con la inversión. «Actuar cuesta más» no quiere decir que no convenga: mire también cuánto costaría si ocurre.»
+5. «Escenario bajo y alto: el resultado con todos los supuestos en su valor más bajo o más alto. Un rango muy amplio indica que el supuesto necesita calibrarse.»
+6. «Para GBM: lo que GBM gastaría en promedio en horas extra si ocurre la falla. No entra en el balance.»
+7. «Todas las cifras son de ejemplo hasta que el negocio valide la tabla de supuestos.»
+
+**Panel «Ajustar supuestos»:**
+- Resultado: «Pérdida esperada si no se actúa (12 meses)», «Inversión para actuar» y «Balance», con las celdas de arriba.
+- Campos y ayudas (la ayuda va debajo de cada campo):
+
+| Campo | Ayuda |
+|---|---|
+| «Probabilidad de que ocurra la falla en 12 meses (%)» | «Si no se actúa, qué tan probable es que en 12 meses pase lo que dice la frase de riesgo. Por ejemplo, 5 – 20 es entre 1 de cada 20 y 1 de cada 5.» |
+| «Horas de caída (h)» | «Cuánto tiempo estaría caído o degradado el servicio del cliente si la falla ocurre.» |
+| «Costo por hora de caída del cliente (USD/h)» | «Lo que le cuesta al cliente una hora sin servicio: ventas perdidas o personal sin poder trabajar. Es un dato de cada cliente.» |
+| «Otros costos directos (USD)» | «Gastos únicos del cliente si la falla ocurre: recuperar datos, repuestos urgentes o multas.» |
+| «Horas extra de GBM (noches y fines de semana) (h)» | La ayuda de la versión 4, sin cambios. |
+| «Tarifa de horas extra de GBM (USD/h)» | «Lo que le cuesta a GBM cada hora extra.» |
+| «Horas para actuar (h)» | «Horas de trabajo para hacer la propuesta.» |
+| «Tarifa de ejecución (USD/h)» | «Lo que se cobra al cliente por cada hora de trabajo, o lo que consume de su bolsa de horas.» |
+| «Equipo o licencia (USD)» | «Compras necesarias para hacer la propuesta: equipo, licencias o renovaciones.» |
+
+**Tabla de supuestos:**
+- Columnas: «Categoría», «Qué cubre», «Probabilidad de que ocurra la falla (12 meses)», «Horas de caída», «Otros costos directos», «Horas extra de GBM», «Horas para actuar», «Equipo o licencia». Las celdas conservan su unidad. Ancho del modal: 1200 px.
+- Debajo de la tabla, «Qué significa cada columna»: una lista con el nombre de cada columna de supuestos y su ayuda.
+- «Qué cubre» de cada categoría:
+
+| Categoría | Qué cubre |
+|---|---|
+| Producto fuera de soporte | «Sistema, firmware o producto sin soporte del fabricante, o que lo pierde en 6 meses. Se costea una falla sin parche ni ayuda del fabricante.» |
+| Falla recurrente en bitácoras | «Dos o más incidentes con la misma causa. Se costea que vuelva a pasar.» |
+| Riesgo de pérdida de datos | «Respaldos que fallan o datos sin protección. Se costea perder datos y recuperarlos.» |
+| Componente crítico sin redundancia | «Una sola pieza sostiene el servicio. Se costea que esa pieza falle y el servicio se caiga.» |
+| Hallazgo repetido sin atender | «Un hallazgo que aparece en tres o más informes. Se costea la falla que anuncia.» |
+| Capacidad al límite | «Disco, memoria o licencias al 80 % o más. Se costea que se llene y el servicio se degrade o se detenga.» |
+| Vencimiento próximo | «Certificado, licencia o garantía que vence en menos de 90 días. Se costea que venza.» |
+| Pendiente abierto en bitácora | «Una solicitud o tarea que sigue sin cerrarse. Se costea un problema menor.» |
+| Hallazgo confirmado por incidente | «Un incidente aislado cuya causa coincide con un hallazgo. Se costea que se repita.» |
+| Otro hallazgo del preventivo | «Cualquier otro hallazgo que pide una acción. Se costea un riesgo bajo y general.» |
+| Mejora sugerida | «Buenas prácticas, documentación u optimización. No se calcula.» |
+
+### 11.4 Criterios de aceptación nuevos o que cambian
+
+- **CA-C25** `calculateCost` devuelve `failure` según la sección 11.2. En las 11 categorías, `Math.round(m(probability) × impact.central / 100)` queda a 1 USD o menos de `clientCost.central`. Sin costo por hora, `failure.impact` es `null` y `failure.probability` sigue viniendo.
+- **CA-C26** `formatApproxPercent` y `formatScenarioUsd` dan las salidas de la sección 11.2.
+- **CA-C27** La tabla tiene las cinco columnas de la sección 11.3. En r01 de Cliente Alfa, la pérdida esperada muestra, en orden, «≈ 1,500 USD», «Probabilidad de que ocurra: ≈ 20 % · Si ocurre: ≈ 7,400 USD», «Escenario bajo: 160 USD · alto: 4,920 USD» y «Para GBM: ≈ 120 USD esperados en horas extra». La inversión muestra «≈ 3,200 USD» y «Escenario bajo: 800 USD · alto: 5,800 USD». En r06 de Cliente Beta (sin costo por hora) se ve «Probabilidad de que ocurra: ≈ 20 %», sin «Si ocurre» ni escenario del cliente.
+- **CA-C28** El panel usa los nombres de columna en su resultado y muestra los nueve campos con la etiqueta y la ayuda de la sección 11.3.
+- **CA-C29** «Cómo leer esta tabla» abre un `Popover` con los 7 puntos, en orden, y no llama al service ni registra eventos.
+- **CA-C30** La tabla de supuestos tiene las columnas de la sección 11.3, «Qué cubre» con el texto de cada una de las 11 categorías y la lista «Qué significa cada columna».
+- **CA-C31** El tooltip del balance usa el texto de la sección 11.3. En r02 de Cliente Alfa dice «(≈ 1,900 USD)», «(≈ 1,500 USD)», «1.3 veces» y «al cliente le costaría ≈ 3,500 USD».
+- **CA-C32** Las pruebas de la versión 5.2 siguen en verde, salvo los textos que cambian aquí (marcados «(5.3)» en la matriz). Ninguna etiqueta dice «fuera de horario» (CA-C24); la ayuda de horas extra sí puede decirlo.

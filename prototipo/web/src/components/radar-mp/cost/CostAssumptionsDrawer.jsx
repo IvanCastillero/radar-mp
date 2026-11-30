@@ -98,7 +98,7 @@ function AssumptionsFormFields({ initialAssumptions, tableAssumptions, onReset, 
             )}
             validateStatus={errors[key] ? "error" : ""}
             help={errors[key] || ""}
-            extra={key === "offHoursHours" ? TEXTS.cost.offHoursHelp : undefined}
+            extra={TEXTS.cost.assumptionHelp[key]}
           >
             <div className="radar-mp-cost-form__pair">
               {getFieldDecorator(`${key}Min`, { initialValue: initialFields[`${key}Min`] })(
@@ -169,7 +169,7 @@ function CostAssumptionsDrawer({ row, onClose }) {
       <dl className="radar-mp-cost-result" aria-live="polite">
         <dt>{TEXT.result.noAction}</dt>
         <dd data-testid="drawer-no-action-cost">
-          <CostCell cost={result.clientCost} gbmCost={result.gbmCost} />
+          <CostCell cost={result.clientCost} failure={result.failure} gbmCost={result.gbmCost} />
         </dd>
         <dt>{TEXT.result.action}</dt>
         <dd data-testid="drawer-action-cost"><CostCell cost={result.actionCost} /></dd>

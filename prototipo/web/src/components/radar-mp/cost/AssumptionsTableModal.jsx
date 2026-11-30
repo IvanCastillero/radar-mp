@@ -8,6 +8,13 @@ const TEXT = TEXTS.cost.table;
 
 const COLUMNS = [
   { title: TEXT.columns.label, dataIndex: "label", key: "label" },
+  {
+    // Qué cubre cada categoría (D-C26); el texto vive en helpers.js, no en los datos.
+    title: TEXT.columns.description,
+    key: "description",
+    width: 280,
+    render: (_, category) => TEXTS.cost.categoryDescriptions[category.key] || "",
+  },
   ...CATEGORY_ASSUMPTION_KEYS.map((key) => ({
     title: TEXT.columns[key],
     key,
@@ -17,7 +24,7 @@ const COLUMNS = [
 
 /**
  * Tabla de supuestos por categoría, de solo lectura y marcada como provisional. Cada valor lleva
- * su unidad (CA-C24).
+ * su unidad (CA-C24); la tabla dice qué cubre cada categoría y qué significa cada columna (CA-C30).
  * @component
  * @example
  * <AssumptionsTableModal visible table={assumptions} onClose={close} />
@@ -32,7 +39,7 @@ function AssumptionsTableModal({ visible, table, onClose }) {
       className="radar-mp-overlay"
       title={TEXT.title}
       visible={visible}
-      width={960}
+      width={1200}
       onCancel={onClose}
       footer={<Button onClick={onClose}>{TEXT.close}</Button>}
     >
@@ -44,7 +51,15 @@ function AssumptionsTableModal({ visible, table, onClose }) {
         )}
       </p>
       <Table rowKey="key" columns={COLUMNS} dataSource={table.categories} pagination={false} size="small" />
-      <p className="radar-mp-subtitle">{`${TEXT.columns.offHoursHours}: ${TEXTS.cost.offHoursHelp}`}</p>
+      <h4 className="radar-mp-cost-meaning-title">{TEXT.meaningTitle}</h4>
+      <dl className="radar-mp-cost-meaning">
+        {CATEGORY_ASSUMPTION_KEYS.map((key) => (
+          <React.Fragment key={key}>
+            <dt>{TEXT.columns[key]}</dt>
+            <dd>{TEXTS.cost.assumptionHelp[key]}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
     </Modal>
   );
 }
