@@ -33,12 +33,16 @@ const readJson = (path, label) => {
   }
 };
 
-/** Campos del cliente que pasan al portal. hourlyCost es opcional (calculadora de la versión 5.2). */
+/**
+ * Campos del cliente que pasan al portal. country es obligatorio desde la versión 5.5 (lo revisa
+ * runChecks); hourlyCost es opcional (calculadora de la versión 5.2).
+ */
 function clientFields(client) {
   return {
     id: client.id,
     name: client.name,
     segment: client.segment,
+    ...(client.country !== undefined ? { country: client.country } : {}),
     ...(client.hourlyCost !== undefined ? { hourlyCost: client.hourlyCost } : {}),
   };
 }

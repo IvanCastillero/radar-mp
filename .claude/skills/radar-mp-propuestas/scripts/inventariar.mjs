@@ -11,6 +11,9 @@ const SOURCE_PREFIXES = ["MP", "IN", "SR"];
 const TEXT_EXTENSIONS = [".txt", ".md", ".csv", ".json"];
 const KNOWN_EXTENSIONS = [...TEXT_EXTENSIONS, ".pdf", ".docx", ".xlsx", ".xls"];
 const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+// Países de la versión 5.5 del portal (proto/03-spec.md, sección 13.2). Si la lista cambia (PA-V03),
+// cambia también en radar-mp-sesion/scripts/lib/revisar.mjs.
+const COUNTRY_CODES = ["CR", "DO", "GT", "HN", "NI", "PA", "SV"];
 
 function main() {
   const inputDir = process.argv[2];
@@ -50,6 +53,11 @@ function main() {
       if (typeof client?.[field] !== "string" || client[field].trim() === "") {
         warnings.push(`clientes.json[${index}].${field} debe ser un texto no vacío`);
       }
+    }
+    if (client?.country === undefined) {
+      warnings.push(`clientes.json[${index}].country falta: se llena en el paso 2 con el país de los informes`);
+    } else if (!COUNTRY_CODES.includes(client.country)) {
+      warnings.push(`clientes.json[${index}].country debe ser un código de la lista (${COUNTRY_CODES.join(", ")})`);
     }
   });
 

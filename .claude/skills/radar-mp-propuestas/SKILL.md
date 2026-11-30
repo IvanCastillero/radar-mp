@@ -18,7 +18,7 @@ Contrato de salida final: `proto/03-spec.md`, sección 3.2. Criterio de priorida
 ```text
 generacion/<corrida>/
   entrada/
-    clientes.json            # [{ "id": "c1", "name": "Cliente Alfa", "segment": "Value" }]
+    clientes.json            # [{ "id": "c1", "name": "Cliente Alfa", "segment": "Value", "country": "PA" }]
     c1/                      # una carpeta por cliente, con el id de clientes.json
       MP_<referencia>.<ext>  # un informe de preventivo por archivo (pdf, docx, md, txt)
       IN_<nombre>.<ext>      # bitácora de incidentes: uno o varios tickets (csv, xlsx, txt, pdf)
@@ -32,7 +32,21 @@ generacion/<corrida>/
 
 La referencia de un informe sigue el patrón `MP-<código del cliente>-<aaaa-mm>`, por ejemplo `MP-ALFA-2026-09`. Si el cliente tiene un informe por producto en el mismo mes, se agrega el producto: `MP-ALFA-DB2-2026-09`. En las bitácoras, la referencia de cada fuente es el número del ticket (`IN-000412`, `SR-000877`).
 
-En `clientes.json`, cada cliente puede llevar `hourlyCost`: el costo por hora de servicio detenido como par `[mínimo, máximo]` en USD, o `null` si no se conoce. Lo usa la calculadora del costo de no actuar del portal.
+En `clientes.json`, cada cliente lleva `country`: el país del sitio del cliente, como código ISO 3166-1 alfa-2 de esta lista (versión 5.5 del portal, `proto/03-spec.md`, sección 13.2):
+
+| Código | País |
+|---|---|
+| `CR` | Costa Rica |
+| `DO` | República Dominicana |
+| `GT` | Guatemala |
+| `HN` | Honduras |
+| `NI` | Nicaragua |
+| `PA` | Panamá |
+| `SV` | El Salvador |
+
+Va el código, no el nombre: `"PA"`, no `"Panamá"`. Se llena en el paso 2, con lo que dicen los informes; no se supone.
+
+También puede llevar `hourlyCost`: el costo por hora de servicio detenido como par `[mínimo, máximo]` en USD, o `null` si no se conoce. Lo usa la calculadora del costo de no actuar del portal.
 
 ## 1. Inventario
 
@@ -56,6 +70,10 @@ Por cada cliente, leer todos sus archivos y anotar en `trabajo/hallazgos/<client
 - Anotar también lo que **ya se resolvió** (un SR cerrado que ejecutó la recomendación, un informe posterior que ya no la menciona). Sirve para no proponer lo que ya se hizo.
 - Las notas no llevan nombres, correos, teléfonos ni usuarios de personas (ver `references/redaccion.md`). Si hace falta distinguir a alguien, usar el rol («el ingeniero de campo», «el contacto del cliente»).
 - Si un documento no se puede leer, anotarlo y avisar al final; no inventar su contenido.
+- **País del cliente.** En cada informe de MP, anotar el país del sitio (campo «País» de la información general). Al terminar de leer al cliente:
+  - si todos los informes dicen el mismo país y está en la lista, poner su código en `country` de `clientes.json`;
+  - si ningún informe lo dice, o hay más de un país, **preguntarlo a la persona responsable**; no suponerlo;
+  - si el país no está en la lista (punto abierto PA-V03), no cambiarlo por otro: dejar el cliente sin `country`, avisar a la persona responsable y detenerse antes de armar el conjunto. La lista la amplía la sesión de plataforma.
 
 ## 3. Análisis conjunto y propuestas
 
@@ -106,7 +124,7 @@ Escribir `trabajo/analisis/<clientId>.json`:
 ## 4. Cierre
 
 1. Repasar cada propuesta contra la lista de verificación de `references/redaccion.md`.
-2. Informar a la persona responsable, por cliente: documentos leídos, documentos que no se pudieron leer, número de propuestas por prioridad y cuántas son nuevas.
+2. Informar a la persona responsable, por cliente: país, documentos leídos, documentos que no se pudieron leer, número de propuestas por prioridad y cuántas son nuevas.
 3. Seguir con el skill `radar-mp-sesion`.
 
 ## Varios clientes

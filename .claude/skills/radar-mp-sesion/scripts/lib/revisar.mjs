@@ -38,6 +38,28 @@ const WARNING_PATTERNS = [
 
 const CHECKED_FIELDS = ["text", "risk", "priorityReason"];
 
+// Países de la versión 5.5 del portal (proto/03-spec.md, sección 13.2): código ISO 3166-1 alfa-2.
+// Si la lista cambia (PA-V03), cambia también en radar-mp-propuestas/scripts/inventariar.mjs.
+export const COUNTRY_CODES = ["CR", "DO", "GT", "HN", "NI", "PA", "SV"];
+
+/**
+ * Revisa que cada cliente traiga un país de la lista. Es obligatorio en lo que producen los skills.
+ * @param {object} dataset Conjunto con la forma de la sección 3.2.
+ * @returns {string[]} Errores, uno por cliente sin país o con un valor fuera de la lista.
+ */
+export function reviewCountries(dataset) {
+  return (dataset.clients || [])
+    .map((client, index) => {
+      if (client.country === undefined || client.country === null) {
+        return `clients[${index}].country: falta el país del cliente`;
+      }
+      return COUNTRY_CODES.includes(client.country)
+        ? null
+        : `clients[${index}].country: debe ser un código de la lista (${COUNTRY_CODES.join(", ")}); si el país no está, avisar (PA-V03)`;
+    })
+    .filter(Boolean);
+}
+
 /**
  * Lee una lista de nombres, uno por línea, para buscarlos en las propuestas.
  * @param {string|undefined} path Archivo de texto; las líneas vacías y las que empiezan con # se ignoran.
@@ -92,7 +114,7 @@ export function reviewText(dataset, names = []) {
  * Valida con validate-dataset.js del portal.
  * @param {object} dataset Conjunto a validar.
  * @param {string} validatorPath Ruta del validador.
- * @param {object} [options] Opciones del validador de la versión 5.2, por ejemplo { requireFictitious: true }.
+ * @param {object} [options] Opciones del validador, por ejemplo { requireFictitious: true, requireCountry: true }.
  * @returns {Promise<string|null>} El detalle del error, o null si cumple.
  */
 export async function validateWithPortal(dataset, validatorPath = PORTAL_VALIDATOR, options = {}) {
@@ -113,10 +135,13 @@ export async function validateWithPortal(dataset, validatorPath = PORTAL_VALIDAT
  * @returns {Promise<boolean>} true si el conjunto se puede entregar.
  */
 export async function runChecks(dataset, { names = [], validatorPath, validatorOptions = {} } = {}) {
-  const { errors, warnings } = reviewText(dataset, names);
+  const { errors: textErrors, warnings } = reviewText(dataset, names);
+  const errors = [...textErrors, ...reviewCountries(dataset)];
   warnings.forEach((warning) => console.error(`AVISO: ${warning}`));
   errors.forEach((error) => console.error(`ERROR: ${error}`));
-  const validationError = await validateWithPortal(dataset, validatorPath || PORTAL_VALIDATOR, validatorOptions);
+  // requireCountry: versión 5.5. Un validador anterior ignora la opción; reviewCountries cubre ese caso.
+  const options = { requireCountry: true, ...validatorOptions };
+  const validationError = await validateWithPortal(dataset, validatorPath || PORTAL_VALIDATOR, options);
   if (validationError) {
     console.error(`ERROR de formato (validate-dataset.js): ${validationError}`);
   } else {

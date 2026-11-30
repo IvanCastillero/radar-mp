@@ -1,6 +1,7 @@
 # Informe de mantenimiento preventivo
 
 Cliente: Cliente Beta
+País: Costa Rica
 Fecha: 2026-07-09
 Elaboró: Ing. Marta Ejemplo
 

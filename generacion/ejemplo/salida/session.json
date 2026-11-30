@@ -9,18 +9,21 @@
       "id": "c1",
       "name": "Cliente Alfa",
       "segment": "Value",
+      "country": "PA",
       "lastSearchAt": "2026-11-12T15:00:00.000Z"
     },
     {
       "id": "c2",
       "name": "Cliente Beta",
       "segment": "Value",
+      "country": "CR",
       "lastSearchAt": "2026-11-12T15:00:00.000Z"
     },
     {
       "id": "c3",
       "name": "Cliente Gamma",
       "segment": "Value",
+      "country": "PA",
       "lastSearchAt": "2026-11-12T15:00:00.000Z"
     }
   ],

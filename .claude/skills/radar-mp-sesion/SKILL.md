@@ -36,6 +36,7 @@ Qué hace el script:
 | `clients[].lastSearchAt` | `generatedAt` en los clientes analizados en esta corrida. Un cliente sin análisis conserva lo que tenía en la sesión anterior (o `null`) y sus propuestas anteriores, y se avisa. |
 | `recommendations[].id` | `previousId` si la propuesta ya existía; si no, el siguiente `<clientId>-rNN` libre. Nunca se reutiliza un id de la sesión anterior para otra propuesta. |
 | `recommendations[].isNew` | `true` si el cliente no tenía búsqueda anterior o si la propuesta no tiene `previousId`; `false` si ya existía. |
+| `clients[].country` | Se copia de `clientes.json`. Obligatorio (versión 5.5). |
 | `clients[].hourlyCost` | Se copia de `clientes.json` si viene. |
 | `recommendations[].riskCategory` | Se copia del análisis si viene. |
 | Otros campos | Se copian del análisis. Las notas internas (`key`, `sourcesRead`, `unreadable`) no pasan al portal. |
@@ -46,7 +47,8 @@ Antes de escribir, el script revisa:
    - bloquean: correos, IP, teléfonos, tratamiento seguido de nombre («Ing. Pérez»), usuarios de dominio, emojis y los nombres de la lista;
    - avisan: posibles nombres de equipo, números de ticket en el texto y palabras terminadas en «cion» sin tilde.
    El mensaje dice el campo y la regla, nunca el valor encontrado.
-2. **Formato** con `prototipo/web/src/api/mocks/radar-mp/validate-dataset.js`, el mismo validador que usa el portal al cargar.
+2. **País** de cada cliente: tiene que venir y ser un código de la lista de la versión 5.5 (`CR`, `DO`, `GT`, `HN`, `NI`, `PA`, `SV`). Si falta, volver a `radar-mp-propuestas`, paso 2: el país sale de los informes o se pregunta, nunca se supone. Si el país del cliente no está en la lista, no se cambia por otro: se avisa a la persona responsable (PA-V03).
+3. **Formato** con `prototipo/web/src/api/mocks/radar-mp/validate-dataset.js`, el mismo validador que usa el portal al cargar, con `requireCountry: true`.
 
 Si algo bloquea, no escribe `salida/session.json`. Corregir el análisis del cliente (no el JSON final) y volver a armar. Los avisos se revisan a mano y se resuelven o se explican a la persona responsable.
 

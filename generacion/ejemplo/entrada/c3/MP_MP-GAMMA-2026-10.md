@@ -1,6 +1,7 @@
 # Informe de mantenimiento preventivo
 
 Cliente: Cliente Gamma
+País: Panamá
 Fecha: 2026-10-07
 Elaboró: Ing. Sofía Imaginaria (sofia.imaginaria@ejemplo.test)
 
