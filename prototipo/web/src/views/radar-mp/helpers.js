@@ -118,6 +118,8 @@ export const TEXTS = {
     doneDescription: "En el prototipo la búsqueda es simulada: las propuestas ya están cargadas. "
       + "En la versión final, esto analizaría los informes y bitácoras más recientes del cliente.",
     error: "No se pudo completar la búsqueda. Intente de nuevo.",
+    revealedDescription: "Salieron de los informes y bitácoras posteriores a la búsqueda anterior. "
+      + "Aparecen en la lista con la etiqueta «Nueva».",
   },
   classification: {
     saved: "Clasificación guardada.",

@@ -6,6 +6,7 @@ import {
   costAdjustments,
   costRatings,
   getDatasetMode,
+  revealPendingProposals,
   getScenario,
   getSdlCode,
   getSearchLatencyMs,
@@ -400,11 +401,16 @@ export async function searchProposals(clientId) {
       searchedAt = saved.searchedAt;
     }
     lastSearches.set(client.id, searchedAt);
+    // HTML compartible: la búsqueda muestra las propuestas que salieron de documentos posteriores.
+    const revealedCount = await revealPendingProposals(client.id);
     return {
       clientId: client.id,
       clientName: client.name,
       searchedAt,
-      newCount: dataset.recommendations.filter((item) => item.clientId === client.id && item.isNew).length,
+      newCount: revealedCount > 0
+        ? revealedCount
+        : dataset.recommendations.filter((item) => item.clientId === client.id && item.isNew).length,
+      revealedCount,
     };
   });
 }

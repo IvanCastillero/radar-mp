@@ -266,6 +266,7 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
           clientId={data.clientId}
           clientName={clientName}
           lastSearchAt={data.proposals ? data.proposals.lastSearchAt : null}
+          onSearched={reload}
         />
       )}
       <p className="radar-mp-cost-notice">
