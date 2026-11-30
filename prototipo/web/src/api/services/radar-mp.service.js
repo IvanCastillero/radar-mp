@@ -146,6 +146,14 @@ function sortRecommendations(items) {
   });
 }
 
+// D-V42: la fecha de una propuesta es la de su fuente más reciente. Las fechas son aaaa-mm-dd,
+// así que el máximo por texto coincide con el máximo por fecha.
+function latestSourceDateOf(sources) {
+  return sources.reduce((latest, source) => (
+    source.date !== null && (latest === null || source.date > latest) ? source.date : latest
+  ), null);
+}
+
 function buildRecommendationViews(dataset, clientId) {
   const ofClient = dataset.recommendations.filter((item) => item.clientId === clientId);
   return sortRecommendations(ofClient).map((item, index) => {
@@ -159,6 +167,7 @@ function buildRecommendationViews(dataset, clientId) {
       risk: item.risk,
       isNew: item.isNew,
       sources: item.sources,
+      latestSourceDate: latestSourceDateOf(item.sources),
       classification,
       reason,
     };
@@ -250,6 +259,8 @@ const EVENT_FIELDS = {
   cost_rated: ["recommendationId", "value"],
   assumptions_adjusted: ["recommendationId", "fields"],
   search_clicked: ["clientId"],
+  // D-V43: `value` de la búsqueda por nombre es solo "text" o "empty"; el texto escrito nunca viaja.
+  filter_changed: ["tab", "filter", "value"],
 };
 
 const isEventValue = (value) => (
@@ -333,7 +344,8 @@ export async function getMe() {
 /**
  * Lista los clientes con sus conteos, ordenados por nombre.
  * @returns {Promise<Array<{ id: string, name: string, segment: string, recommendationCount: number,
- *   highPriorityCount: number, newCount: number, pendingCount: number, lastSearchAt: (string|null) }>>}
+ *   highPriorityCount: number, newCount: number, pendingCount: number, lastSearchAt: (string|null),
+ *   country: (string|null) }>>}
  * @throws {ServiceError} 500 si falla la carga.
  */
 export async function getClients() {
@@ -344,6 +356,7 @@ export async function getClients() {
         id: client.id,
         name: client.name,
         segment: client.segment,
+        country: client.country || null,
         recommendationCount: items.length,
         highPriorityCount: items.filter((item) => item.priority === "high").length,
         newCount: items.filter((item) => item.isNew).length,

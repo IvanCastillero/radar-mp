@@ -122,15 +122,15 @@ describe("recorrido de la calculadora", () => {
     render(<App />);
     await screen.findByText("Propuestas para Cliente Beta");
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Solo prioridad alta" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Alta" }));
     expect(document.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(1);
     // En la pérdida esperada (la columna «Balance» salió en la 5.4).
     expect(within(tableRow("Migrar la plataforma")).getAllByText("Falta el costo por hora del cliente")).toHaveLength(1);
 
-    await chooseOption(document.querySelector(".radar-mp-toolbar"), "Cliente Gamma");
+    await chooseOption(document.querySelector(".radar-mp-filter-field--client"), "Cliente Gamma");
     await screen.findByText("Propuestas para Cliente Gamma");
-    // El filtro sigue marcado al cambiar de cliente.
-    expect(screen.getByRole("checkbox", { name: "Solo prioridad alta" })).toBeChecked();
+    // El filtro sigue puesto al cambiar de cliente (D-V40).
+    expect(screen.getByRole("radio", { name: "Alta" })).toBeChecked();
     expect(screen.getByText("Este cliente no tiene propuestas de prioridad alta.")).toBeInTheDocument();
   });
 

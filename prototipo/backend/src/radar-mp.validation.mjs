@@ -52,6 +52,15 @@ export const ASSUMPTION_KEYS = [
   "offHoursRate", "actionHours", "actionRate", "equipmentCost",
 ];
 const TABS = ["clientes", "propuestas", "resumen"];
+// Códigos de país de clientes[].country (spec 13.2). DEBE coincidir con la lista de helpers.js del
+// portal (prototipo/web/src/...): si cambia una, cambia la otra.
+export const COUNTRY_CODES = ["CR", "DO", "GT", "HN", "NI", "PA", "SV"];
+// Valores permitidos de filter_changed según pestaña y filtro (D-V43). El texto de la búsqueda
+// nunca llega: solo "text" o "empty".
+const FILTER_VALUES = {
+  clientes: { name: ["text", "empty"], country: ["all", ...COUNTRY_CODES] },
+  propuestas: { priority: ["all", "high", "medium", "low"], sort: ["priority", "newest", "oldest"] },
+};
 
 // Motivo obligatorio y mínimo de caracteres por valor; con los demás valores se descarta.
 const CLASSIFICATION_REASON_MIN = { incorrect: 5, noValue: 5 };
@@ -66,6 +75,7 @@ export const EVENT_FIELDS = {
   cost_rated: ["recommendationId", "value"],
   assumptions_adjusted: ["recommendationId", "fields"],
   search_clicked: ["clientId"],
+  filter_changed: ["tab", "filter", "value"],
 };
 
 const has = (object, key) => Object.hasOwn(object, key);
@@ -305,10 +315,14 @@ export function validateEvent(body, now) {
     const value = body[field];
     if (field === "tab") {
       if (!TABS.includes(value)) throw invalidField(field);
+      if (body.type === "filter_changed" && !has(FILTER_VALUES, value)) throw invalidField(field);
+    } else if (field === "filter") {
+      if (!isText(value) || !has(FILTER_VALUES[body.tab], value)) throw invalidField(field);
     } else if (field === "clientId" || field === "recommendationId") {
       validateId(value, field);
     } else if (field === "value") {
-      const list = body.type === "cost_rated" ? RATINGS : CLASSIFICATIONS;
+      let list = body.type === "cost_rated" ? RATINGS : CLASSIFICATIONS;
+      if (body.type === "filter_changed") list = FILTER_VALUES[body.tab][body.filter];
       if (!list.includes(value)) throw invalidField(field);
     } else if (field === "fields") {
       const valid = Array.isArray(value) && value.length <= ASSUMPTION_KEYS.length

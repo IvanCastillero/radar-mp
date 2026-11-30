@@ -11,7 +11,7 @@ const PUBLIC_PREFIX = "data/sdl";
 
 /**
  * Revisa los conjuntos por SDL de una carpeta: nombre con formato de código, JSON legible y
- * `validateDataset(..., { requireFictitious: true })`.
+ * `validateDataset(..., { requireFictitious: true, requireCountry: true })`.
  * @param {string} dir Carpeta con los archivos `<CÓDIGO>.json` (por ejemplo, datasets/sdl).
  * @returns {string[]} Nombres de archivo `.json` revisados, en orden alfabético; vacía si no hay.
  * @throws {Error} Si un archivo incumple; el mensaje nombra el archivo, sin repetir su contenido.
@@ -35,9 +35,9 @@ export function checkFictitiousDatasets(dir) {
       throw new Error(`${fileName}: no es un JSON válido.`);
     }
     try {
-      validateDataset(dataset, { requireFictitious: true });
+      validateDataset(dataset, { requireFictitious: true, requireCountry: true });
     } catch (error) {
-      throw new Error(`${fileName}: el conjunto no es válido o no está marcado como ficticio (${error.details || error.message}).`);
+      throw new Error(`${fileName}: el conjunto no es válido o no está marcado como ficticio o no trae el país de cada cliente (${error.details || error.message}).`);
     }
   });
   return fileNames;

@@ -11,7 +11,7 @@ const CSV_HEADER = "row_type,sdl_code,item_id,value,reason,detail,occurred_at";
 // | cost_adjustment | recId              | claves ajustadas, separadas por «;»    | vacío  | JSON de los pares ajustados          | updatedAt   |
 // | search          | clientId           | searchedAt (cuándo se pulsó)           | vacío  | vacío                                | updatedAt   |
 // | event           | recommendationId o | tipo del evento (por ejemplo tab_changed) | vacío | JSON con visitId y los campos propios | occurredAt |
-// |                 | clientId, o vacío  |                                        |        | del tipo (tab, value, fields)        |             |
+// |                 | clientId, o vacío  |                                        |        | del tipo (tab, filter, value, fields)        |             |
 //
 // En `event`, `value` lleva el tipo porque row_type solo distingue «evento» de «respuesta»; el
 // valor elegido de classification_saved y cost_rated queda dentro de `detail`.
@@ -33,9 +33,10 @@ function toRow(item) {
   const code = codeOf(item);
   const [kind, subtype, id] = item.sk.split("#");
   if (kind === "EVENT") {
-    const { type, visitId, tab, clientId, recommendationId, value, fields } = item;
+    const { type, visitId, tab, filter, clientId, recommendationId, value, fields } = item;
     const detail = { visitId };
     if (tab !== undefined) detail.tab = tab;
+    if (filter !== undefined) detail.filter = filter;
     if (value !== undefined) detail.value = value;
     if (fields !== undefined) detail.fields = fields;
     return ["event", code, recommendationId ?? clientId ?? "", type, "", JSON.stringify(detail), item.occurredAt];

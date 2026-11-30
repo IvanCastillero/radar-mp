@@ -1,6 +1,6 @@
 # Especificación del prototipo: radar-mp-lista-priorizada
 
-Versión 5.4 (2026-11-30). La 5.4 corrige el desborde del costo y saca el balance de la tabla (sección 12). Versión 5.3 (2026-11-30). La 5.3 cambia los textos de la calculadora para que se entienda sola (sección 11) y prevalece sobre las secciones 9 y 10 donde las contradice. Versión 5.2 (2026-11-27). La 5.2 corrige la 5.1 con la segunda auditoría de seguridad (sección 10, V10), que prevalece sobre V1 a V9 donde las contradice. La 5.1 corrigió la 5 con la primera auditoría (V9). La 5 prepara el sitio para una semana de uso libre con 5 SDL, publicado en el sandbox de AWS con datos ficticios: su especificación es la sección 10 y prevalece sobre las secciones 1 a 9 donde las contradice. Encargo de origen: `proto/encargos/2026-11-27-plataforma-v5.md`.
+Versión 5.5 (2026-11-30). La 5.5 agrega la barra de búsqueda y filtros, el país del cliente y el evento `filter_changed` (sección 13); prevalece sobre las secciones 1 a 12 donde las contradice. Versión 5.4 (2026-11-30). La 5.4 corrige el desborde del costo y saca el balance de la tabla (sección 12). Versión 5.3 (2026-11-30). La 5.3 cambia los textos de la calculadora para que se entienda sola (sección 11) y prevalece sobre las secciones 9 y 10 donde las contradice. Versión 5.2 (2026-11-27). La 5.2 corrige la 5.1 con la segunda auditoría de seguridad (sección 10, V10), que prevalece sobre V1 a V9 donde las contradice. La 5.1 corrigió la 5 con la primera auditoría (V9). La 5 prepara el sitio para una semana de uso libre con 5 SDL, publicado en el sandbox de AWS con datos ficticios: su especificación es la sección 10 y prevalece sobre las secciones 1 a 9 donde las contradice. Encargo de origen: `proto/encargos/2026-11-27-plataforma-v5.md`.
 
 Versión 4 (2026-11-14). Reemplaza a la versión 3 aprobada el 2026-11-12; los cambios están en la sección 8. La 2.1 retira la HU03 y la pestaña Aviso por correo. La 3 une la calculadora del costo de no actuar (feature F02) al portal en un solo prototipo: su especificación es la sección 9. La 4 une las pestañas Propuestas y Costo de no actuar en una sola, «Propuestas y costo», y cambia cómo se muestra y se compara el costo (decisiones D-C15 a D-C22).
 
@@ -1168,3 +1168,120 @@ Pedido de Iván Castillero (2026-11-30). La hace la sesión de la calculadora en
 ### 12.5 Verificación del desborde
 
 jsdom no calcula el tamaño real de los elementos en pantalla, así que las pruebas automáticas verifican la estructura (CA-C33 y CA-C34). La medición real se hace en el navegador, en 1024, 1280, 1440 y 1920 px, con el panel abierto en r02 de Cliente Alfa del conjunto `T4K2Q8M1ZP`: el `scrollWidth` del recuadro de resultado debe ser igual a su `clientWidth`, y el borde derecho de cada línea de una celda de costo no debe pasar el de su columna. El resultado se registra en el reporte de construcción. Una prueba automática en un navegador real necesitaría instalar Playwright, y eso queda fuera hasta que Iván lo apruebe (D-09).
+
+## 13. Revisión 5.5: barra de búsqueda y filtros
+
+Pedido de Iván Castillero (2026-11-30): el interruptor «Solo prioridad alta» queda en medio de la pantalla de «Propuestas y costo». Se pide una barra arriba para buscar clientes por nombre, filtrar por país y por prioridad, y ordenar por propuestas más o menos recientes. La 5.5 la hace la sesión de plataforma, en la rama `feat/portal-filtros-5-5`, que parte de la 5.4 (`7033e90`). Prevalece sobre las secciones 1 a 12 donde las contradice. No cambia la calculadora (supuestos, cálculo, columnas de costo), el backend salvo el evento nuevo, ni el CSV.
+
+### 13.1 Decisiones
+
+| ID | Decisión | Por qué |
+|---|---|---|
+| D-V38 | **Cada pestaña filtra lo suyo.** «Mis clientes» lleva la búsqueda por nombre y el filtro por país, porque son datos del cliente. «Propuestas y costo» lleva la prioridad y el orden, porque son datos de la propuesta, y su selector de cliente permite escribir para buscar por nombre. El filtro por país no limita ese selector. | Un filtro de prioridad en «Mis clientes» o uno de país en «Propuestas y costo», que muestra un solo cliente, no tendría efecto visible. |
+| D-V39 | **La barra va arriba de cada pestaña**, debajo del título y del subtítulo, en una sola fila que se acomoda en dos en pantallas angostas. El interruptor «Solo prioridad alta» se retira; lo reemplaza el filtro de prioridad. | Es el pedido: un solo lugar, predecible, para buscar y filtrar. |
+| D-V40 | **Los filtros se conservan al cambiar de pestaña y de cliente, pero no al recargar.** Viven en el estado de `Index` (`filters` y `onFiltersChange`), no en la URL ni en el almacenamiento del navegador. Al recargar vuelven a los valores por defecto. | Así el SDL no pierde su búsqueda al ir y volver. Fuera de la URL, los nombres de clientes que escribe no quedan en el historial ni en registros de acceso. |
+| D-V41 | **País del cliente en el contrato.** Cada cliente lleva `country`, un código ISO 3166-1 alfa-2 de la lista `COUNTRIES` (sección 13.2). Es obligatorio en el modo `sdl` y en los conjuntos que revisa el build, y opcional en `demo` y `session`, para no romper los `session.json` existentes. Si viene, tiene que estar en la lista. «Mis clientes» agrega la columna «País». | Se necesita para filtrar. Un código fijo evita variantes como «Panama» y «Panamá». |
+| D-V42 | **Fecha de una propuesta = la de su fuente más reciente.** No existe una fecha propia de la propuesta. `getRecommendations` agrega a cada una `latestSourceDate`: la mayor `sources[].date` que no sea `null`, o `null` si ninguna tiene fecha. El orden «Más recientes primero» y «Menos recientes primero» usa esa fecha, y en los dos órdenes las propuestas sin fecha van al final. Con fechas iguales se conserva el orden por prioridad. El número de posición (#1, #2…) sigue siendo el de prioridad en cualquier orden. La celda de la propuesta muestra «Fuente más reciente: {fecha}» si la hay. | Es la fecha que el SDL puede comprobar en el documento. Conservar el número de prioridad evita que el orden cambie lo que significa «#1». |
+| D-V43 | **Evento `filter_changed`.** Se registra cuando cambia un filtro o el orden, con `tab`, `filter` y `value`. La búsqueda por nombre **nunca envía el texto**: solo registra `"text"` cuando el cuadro pasa de vacío a tener texto y `"empty"` cuando vuelve a quedar vacío. | Sirve para saber, en la semana de uso, si los SDL usan la barra. El texto podría traer nombres reales de clientes. |
+| D-V44 | **Búsqueda sin distinguir mayúsculas ni acentos.** Se compara el nombre y el texto normalizados (NFD, sin marcas diacríticas, en minúsculas, sin espacios al inicio ni al final) con `includes`. Nunca se arma una expresión regular con lo que escribe la persona. El cuadro admite 60 caracteres como máximo. | «epsilon» encuentra «Cliente Épsilon». Sin expresiones regulares con texto del usuario no hay riesgo de ReDoS. |
+
+### 13.2 Contratos
+
+**Lista de países** (`helpers.js` en el portal y `radar-mp.validation.mjs` en la Lambda; si cambia una, cambia la otra):
+
+| Código | Nombre en pantalla |
+|---|---|
+| `CR` | Costa Rica |
+| `DO` | República Dominicana |
+| `GT` | Guatemala |
+| `HN` | Honduras |
+| `NI` | Nicaragua |
+| `PA` | Panamá |
+| `SV` | El Salvador |
+
+**Conjunto de datos** (cambia la sección 3.2 y V3.1):
+
+| Campo | Regla |
+|---|---|
+| `clients[].country` | Código de la lista. `validateDataset(dataset, { requireCountry: true })` rechaza el conjunto si falta en algún cliente. Sin la opción, puede faltar, pero si viene tiene que estar en la lista. El modo `sdl` y `checkFictitiousDatasets` usan `requireCountry: true`. |
+
+Valores ficticios:
+
+| Conjunto | Clientes |
+|---|---|
+| `demo.json` | Cliente Alfa `PA`, Cliente Beta `CR`, Cliente Gamma `PA` |
+| `T4K2Q8M1ZP.json` | Cliente Delta `PA`, Cliente Épsilon `CR`, Cliente Zeta `PA` |
+| `T9Q7W3R5XN.json` | Cliente Eta `GT`, Cliente Theta `SV`, Cliente Iota `GT` |
+
+Dos clientes del mismo país en cada conjunto permiten probar que el filtro deja más de uno.
+
+**Service** (`radar-mp.service.js`):
+
+| Función | Cambio |
+|---|---|
+| `getClients()` | Cada cliente agrega `country` (código o `null`). |
+| `getRecommendations(clientId)` | Cada propuesta agrega `latestSourceDate` (`aaaa-mm-dd` o `null`, D-V42). El orden de la lista no cambia. |
+| `trackEvent("filter_changed", { tab, filter, value })` | Tipo nuevo, con los valores de la tabla de eventos. |
+
+**Funciones puras nuevas** (`helpers.js`):
+
+| Función | Entrada | Salida |
+|---|---|---|
+| `normalizeSearchText(text)` | `"  Épsilon "` | `"epsilon"` |
+| `filterClients(clients, { name, country })` | lista de `getClients`, `name` texto, `country` código o `"all"` | los clientes cuyo nombre normalizado incluye `name` normalizado y, si `country` no es `"all"`, con ese país. Con `name` vacío no filtra por nombre. |
+| `filterAndSortRows(rows, { priority, sort })` | filas de la tabla, `priority` en `all`, `high`, `medium`, `low`; `sort` en `priority`, `newest`, `oldest` | las filas de esa prioridad, en el orden de D-V42. No cambia la lista de entrada. |
+
+**Estado de los filtros** (`Index`): `{ name: "", country: "all", priority: "all", sort: "priority" }` por defecto. `ClientsTab` recibe `filters` y `onFiltersChange`; `ProposalsTab`, los mismos además de los que ya recibe.
+
+**Evento nuevo** (se agrega a la tabla de V3.3; el portal y la Lambda validan igual):
+
+| `type` | Campos | Valores | Dónde se registra |
+|---|---|---|---|
+| `filter_changed` | `tab`, `filter`, `value` | `tab: "clientes"` con `filter` en `name` (`value` `"text"` o `"empty"`) y `country` (`value` un código o `"all"`). `tab: "propuestas"` con `filter` en `priority` (`all`, `high`, `medium`, `low`) y `sort` (`priority`, `newest`, `oldest`). Otra combinación da 400. | `ClientsTab` y `ProposalsTab`, al cambiar el valor. Elegir el mismo valor otra vez no registra nada. |
+
+La exportación no cambia: el evento sale como las demás filas `event`, con `tab`, `filter` y `value` en `detail`.
+
+### 13.3 Interfaz y textos exactos
+
+**«Mis clientes»**, barra (`radar-mp-filter-bar`), en este orden:
+- `Input` con `allowClear`, `maxLength={60}`, etiqueta visible «Buscar cliente» y marcador «Nombre del cliente». Filtra mientras se escribe.
+- `Select` con etiqueta visible «País». Primera opción «Todos los países»; después, solo los países que tienen los clientes del conjunto, por nombre. Si ningún cliente trae país, el `Select` no se muestra.
+- Columna nueva «País», después de «Cliente», con el nombre del país o «—».
+- Sin coincidencias: «Ningún cliente coincide con la búsqueda.» y un botón «Quitar filtros» que vuelve `name` y `country` a sus valores por defecto. Sin clientes en el conjunto sigue el texto vacío de hoy.
+
+**«Propuestas y costo»**, la barra reemplaza a la fila de hoy (`radar-mp-toolbar`), en este orden:
+- «Cliente»: el `Select` de hoy con `showSearch`; filtra las opciones con `normalizeSearchText`.
+- «Prioridad»: `Radio.Group` de botones «Todas», «Alta», «Media», «Baja».
+- «Orden»: `Select` con «Por prioridad», «Más recientes primero», «Menos recientes primero».
+- «Ver el criterio de prioridad», sin cambios.
+- Debajo de la barra, como hoy: «Buscar propuestas», el aviso de cifras de ejemplo y el costo por hora.
+- Sin propuestas de la prioridad elegida: «Este cliente no tiene propuestas de prioridad {alta | media | baja}.» Reemplaza a `emptyHigh`.
+- En la celda de la propuesta, después de «Fuentes: …», la línea «Fuente más reciente: {aaaa-mm-dd}» si `latestSourceDate` no es `null`. La fecha se muestra tal cual, porque es un día y no una hora.
+- Se retira el texto `TEXTS.cost.highOnly` («Solo prioridad alta») de `helpers.js`. Es un texto de la calculadora: se avisa a esa sesión en el reporte.
+
+**Accesibilidad:** cada control tiene etiqueta visible asociada (`label` con `htmlFor`, o `aria-label` igual a la etiqueta en el `Select`). El total de la tabla («Total: {n}») refleja lo filtrado.
+
+### 13.4 Lo que cambia en la sesión de skills
+
+La sesión que arma el `session.json` (skills `radar-mp-propuestas` y `radar-mp-sesion`, rama `feat/skills-conjuntos-sdl-v5`) tiene que:
+
+1. Agregar `country` a cada cliente, con un código de la lista de la sección 13.2. Lo toma del país del sitio del cliente en los informes de MP. Si los documentos no lo dicen o hay más de uno, lo pregunta a la persona responsable en vez de suponerlo.
+2. En los conjuntos por SDL, tratar `country` como obligatorio: `radar-mp-sesion` valida con `requireCountry: true` antes de copiar.
+3. No cambiar nada más del contrato. `latestSourceDate` lo calcula el portal a partir de `sources[].date`, así que conviene que las fuentes traigan fecha siempre que el documento la tenga.
+
+### 13.5 Criterios de aceptación
+
+- **CA-V31** `validateDataset` con `requireCountry: true` rechaza un conjunto con un cliente sin `country` o con `"Panamá"`. Sin la opción, acepta uno sin `country` y rechaza uno con `"XX"`. Los tres conjuntos ficticios traen los países de la sección 13.2.
+- **CA-V32** `getClients` trae `country` y `getRecommendations` trae `latestSourceDate` según D-V42.
+- **CA-V33** `normalizeSearchText`, `filterClients` y `filterAndSortRows` dan las salidas de la sección 13.2, incluidas las propuestas sin fecha al final en los dos órdenes y el empate que conserva el orden por prioridad.
+- **CA-V34** En «Mis clientes», escribir «epsilon» deja solo a Cliente Épsilon; elegir «Panamá» deja a Delta y Zeta; «Quitar filtros» vuelve a mostrar los tres. La columna «País» muestra el nombre.
+- **CA-V35** En «Propuestas y costo» no existe «Solo prioridad alta». Con «Alta» solo se ven las altas, con «Baja» y sin bajas aparece el texto vacío de la sección 13.3, y «Más recientes primero» ordena por `latestSourceDate` sin cambiar el número de posición.
+- **CA-V36** Los filtros elegidos siguen puestos al ir a otra pestaña y volver, y al cambiar de cliente. Al montar de nuevo `Index` vuelven a los valores por defecto. La URL no cambia al filtrar.
+- **CA-V37** Cambiar un filtro registra `filter_changed` con los campos de la sección 13.2. Escribir varias letras en «Buscar cliente» registra un solo `"text"`, y ningún evento lleva lo escrito. La Lambda acepta las combinaciones válidas y responde 400 a una combinación cruzada (por ejemplo `tab: "clientes"` con `filter: "sort"`) o a un `value` fuera de la lista.
+- **CA-V38** Las pruebas de la 5.3 y de la 5.4 siguen en verde, salvo las que usaban «Solo prioridad alta» (marcadas «(5.5)» en la matriz).
+
+### 13.6 Puntos abiertos
+
+| ID | Punto | Responde |
+|---|---|---|
+| PA-V03 | Confirmar la lista de países: ¿son los siete de la sección 13.2 o hay otros donde GBM tenga clientes de MP? | Iván Castillero |

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import React from "react";
+import React, { useState } from "react";
 import { MemoryRouter, Route } from "react-router-dom";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +8,7 @@ import * as service from "api/services/radar-mp.service.js";
 import { resetMockStore } from "api/mocks/radar-mp/mock-store.js";
 import CostAssumptionsDrawer from "components/radar-mp/cost/CostAssumptionsDrawer.jsx";
 import ProposalsTab from "views/radar-mp/ProposalsTab.jsx";
+import { DEFAULT_FILTERS } from "views/radar-mp/helpers.js";
 
 vi.mock("api/services/radar-mp.service.js", async (importOriginal) => {
   const actual = await importOriginal();
@@ -60,6 +61,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   resetMockStore({ latencyMs: 0, scenario: "normal", datasetName: "demo" });
 });
+
+// Index guarda los filtros; aquí un contenedor mínimo hace lo mismo.
+function Harness() {
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  return <ProposalsTab filters={filters} onFiltersChange={(changes) => setFilters((previous) => ({ ...previous, ...changes }))} />;
+}
 
 describe("CostAssumptionsDrawer", () => {
   it("TC-F1-76: muestra los nueve supuestos con su unidad, los valores efectivos, la ayuda y la nota", async () => {
@@ -208,7 +215,7 @@ describe("ProposalsTab con el panel de ajuste", () => {
   function renderTab(search) {
     return render(
       <MemoryRouter initialEntries={[`/main/radar-mp${search}`]}>
-        <ProposalsTab />
+        <Harness />
         <Route
           render={({ location }) => {
             currentSearch = location.search;

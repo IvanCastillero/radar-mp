@@ -111,8 +111,8 @@ describe("TC-F1-111: eventos de Index", () => {
     await screen.findByText("Texto de c1");
 
     await waitFor(() => expect(service.trackEvent).toHaveBeenCalledWith("client_opened", { clientId: "c1" }));
-    // Un re-render sin cambio de cliente (casilla «solo altas») no repite el evento.
-    fireEvent.click(screen.getByRole("checkbox"));
+    // Un re-render sin cambio de cliente (filtro de prioridad) no repite el evento.
+    fireEvent.click(screen.getByRole("radio", { name: "Alta" }));
     expect(service.trackEvent.mock.calls.filter(([type]) => type === "client_opened")).toHaveLength(1);
 
     await chooseOption(container.querySelector(".radar-mp-toolbar"), "Cliente Beta");

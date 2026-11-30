@@ -9,6 +9,7 @@
       "id": "c1",
       "name": "Cliente Alfa",
       "segment": "Value",
+      "country": "PA",
       "lastSearchAt": "2026-11-04T13:00:00.000Z",
       "hourlyCost": [
         400,
@@ -19,6 +20,7 @@
       "id": "c2",
       "name": "Cliente Beta",
       "segment": "Value",
+      "country": "CR",
       "lastSearchAt": "2026-11-05T14:30:00.000Z",
       "hourlyCost": null
     },
@@ -26,6 +28,7 @@
       "id": "c3",
       "name": "Cliente Gamma",
       "segment": "Value",
+      "country": "PA",
       "lastSearchAt": null,
       "hourlyCost": [
         300,

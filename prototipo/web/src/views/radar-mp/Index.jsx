@@ -12,7 +12,7 @@ import CostSummarySection from "views/radar-mp/CostSummarySection.jsx";
 import ProposalsTab from "views/radar-mp/ProposalsTab.jsx";
 import SummaryTab from "views/radar-mp/SummaryTab.jsx";
 import {
-  STATUS, TAB_ALIASES, TAB_KEYS, TAB_TITLES, TEXTS, buildSearch, getErrorMessage, getSdlParam,
+  DEFAULT_FILTERS, STATUS, TAB_ALIASES, TAB_KEYS, TAB_TITLES, TEXTS, buildSearch, getErrorMessage, getSdlParam,
 } from "views/radar-mp/helpers.js";
 import "views/radar-mp/radar-mp.css";
 
@@ -45,6 +45,9 @@ function Index() {
   const [classifiedIds, setClassifiedIds] = useState(() => new Set());
   // Propuestas con calificación o ajuste de costo en esta sesión (ProposalsTab avisa por callback).
   const [costActivityIds, setCostActivityIds] = useState(() => new Set());
+  // D-V40: los filtros viven aquí para conservarse al cambiar de pestaña y de cliente. No van en la
+  // URL ni en el almacenamiento: al recargar vuelven a los valores por defecto.
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const hasSessionData = classifiedIds.size > 0 || costActivityIds.size > 0;
   // site_opened se registra una sola vez por carga de la vista, aunque getMe se repita con «Reintentar».
   const siteOpenedRef = useRef(false);
@@ -113,6 +116,11 @@ function Index() {
     });
   }, []);
 
+  // Cada pestaña avisa solo de los filtros que cambia; se mezclan con los vigentes.
+  const handleFiltersChange = useCallback((changes) => {
+    setFilters((previous) => ({ ...previous, ...changes }));
+  }, []);
+
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
   const rawTab = new URLSearchParams(location.search).get("tab");
@@ -143,10 +151,12 @@ function Index() {
       /* destroyInactiveTabPane: al volver a una pestaña se recarga su lista. */
       <Tabs activeKey={activeTab} onChange={changeTab} destroyInactiveTabPane className="radar-mp-tabs">
         <Tabs.TabPane tab={TAB_TITLES[TAB_KEYS.CLIENTS]} key={TAB_KEYS.CLIENTS}>
-          <ClientsTab />
+          <ClientsTab filters={filters} onFiltersChange={handleFiltersChange} />
         </Tabs.TabPane>
         <Tabs.TabPane tab={TAB_TITLES[TAB_KEYS.PROPOSALS]} key={TAB_KEYS.PROPOSALS}>
           <ProposalsTab
+            filters={filters}
+            onFiltersChange={handleFiltersChange}
             onClassificationSaved={handleClassificationSaved}
             onCostRowSaved={handleCostRowSaved}
           />

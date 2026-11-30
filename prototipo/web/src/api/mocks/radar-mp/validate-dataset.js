@@ -10,6 +10,8 @@ const SOURCE_TYPES = ["MP", "IN", "SR"];
 const RISK_PREFIX = "Si no se actúa, ";
 // D-V24: los ids viajan en las rutas del backend, así que se limita su formato.
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
+// D-V41: códigos ISO 3166-1 alfa-2. Debe coincidir con COUNTRIES de helpers.js y con la Lambda.
+const COUNTRY_CODES = ["CR", "DO", "GT", "HN", "NI", "PA", "SV"];
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Error de validación. El campo que falla va solo en `details`; nunca se muestra en pantalla. */
@@ -147,10 +149,12 @@ function validateRecommendation(item, index, clientIds, categoryKeys) {
  * @param {{ requireCostAssumptions?: boolean, requireFictitious?: boolean }} [options] demo.json debe
  *   traer la tabla de supuestos porque es la tabla por defecto (D-C05); session.json puede omitirla.
  *   `requireFictitious` exige `fictitious: true` (modo sdl y build, CA-V06); en demo y session es opcional.
+ *   `requireCountry` exige `clients[].country` (modo sdl y build, D-V41); sin ella es opcional, pero si viene
+ *   debe ser un código de la lista.
  * @returns {object} El mismo conjunto, si cumple.
  * @throws {DatasetValidationError} Si incumple una regla; el detalle va en `error.details`.
  */
-export function validateDataset(dataset, { requireCostAssumptions = false, requireFictitious = false } = {}) {
+export function validateDataset(dataset, { requireCostAssumptions = false, requireFictitious = false, requireCountry = false } = {}) {
   if (!isObject(dataset)) {
     fail("dataset", "debe ser un objeto");
   }
@@ -176,6 +180,10 @@ export function validateDataset(dataset, { requireCostAssumptions = false, requi
     requireText(client.segment, `${path}.segment`);
     if (client.lastSearchAt !== null && !isIsoDate(client.lastSearchAt)) {
       fail(`${path}.lastSearchAt`, "debe ser una fecha ISO 8601 o null");
+    }
+    const hasCountry = client.country !== undefined && client.country !== null;
+    if (hasCountry ? !COUNTRY_CODES.includes(client.country) : requireCountry) {
+      fail(`${path}.country`, `debe ser un código de país: ${COUNTRY_CODES.join(", ")}`);
     }
     if (client.hourlyCost !== undefined && client.hourlyCost !== null) {
       validatePair(client.hourlyCost, `${path}.hourlyCost`);

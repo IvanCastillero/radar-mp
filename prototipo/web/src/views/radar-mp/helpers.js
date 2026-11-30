@@ -25,6 +25,23 @@ export const ASSUMPTION_UNITS = {
   equipmentCost: "USD",
 };
 
+/**
+ * Países de los clientes (D-V41): código ISO 3166-1 alfa-2 y nombre en pantalla.
+ * Si cambia, cambia también la lista de la Lambda (radar-mp.validation.mjs).
+ */
+export const COUNTRIES = {
+  CR: "Costa Rica",
+  DO: "República Dominicana",
+  GT: "Guatemala",
+  HN: "Honduras",
+  NI: "Nicaragua",
+  PA: "Panamá",
+  SV: "El Salvador",
+};
+
+/** Valores por defecto de los filtros de las pestañas (D-V40). */
+export const DEFAULT_FILTERS = { name: "", country: "all", priority: "all", sort: "priority" };
+
 /** Estados de la vista raíz y de cada pestaña. */
 export const STATUS = {
   LOADING: "LOADING",
@@ -74,6 +91,7 @@ export const TEXTS = {
     subtitle: "Clientes con mantenimiento preventivo asignados a usted.",
     columns: {
       name: "Cliente",
+      country: "País",
       segment: "Segmento",
       recommendationCount: "Propuestas",
       highPriorityCount: "Prioridad alta",
@@ -84,6 +102,15 @@ export const TEXTS = {
     },
     viewProposals: "Ver propuestas",
     empty: "Todavía no hay clientes con propuestas.",
+    filters: {
+      searchLabel: "Buscar cliente",
+      searchPlaceholder: "Nombre del cliente",
+      countryLabel: "País",
+      allCountries: "Todos los países",
+      noMatches: "Ningún cliente coincide con la búsqueda.",
+      clear: "Quitar filtros",
+    },
+    noCountry: "—",
   },
   proposals: {
     title: (clientName) => `Propuestas para ${clientName}`,
@@ -105,7 +132,15 @@ export const TEXTS = {
     },
     total: (total) => `Total: ${total}`,
     empty: "Este cliente no tiene propuestas por ahora.",
-    emptyHigh: "Este cliente no tiene propuestas de prioridad alta.",
+    // La prioridad se dice en minúscula dentro de la frase: «alta», «media» o «baja».
+    emptyPriority: (priority) => `Este cliente no tiene propuestas de prioridad ${PRIORITIES[priority].label.toLowerCase()}.`,
+    latestSource: (date) => `Fuente más reciente: ${date}`,
+    filters: {
+      priorityLabel: "Prioridad",
+      priorityOptions: { all: "Todas", high: "Alta", medium: "Media", low: "Baja" },
+      sortLabel: "Orden",
+      sortOptions: { priority: "Por prioridad", newest: "Más recientes primero", oldest: "Menos recientes primero" },
+    },
   },
   search: {
     button: "Buscar propuestas",
@@ -161,7 +196,6 @@ export const TEXTS = {
       "Para GBM: lo que GBM gastaría en promedio en horas extra si ocurre la falla. No entra en el balance.",
       "Todas las cifras son de ejemplo hasta que el negocio valide la tabla de supuestos.",
     ],
-    highOnly: "Solo prioridad alta",
     hourlyCost: (range) => `Costo por hora de caída del cliente: ${range}`,
     hourlyCostMissing: "Falta el costo por hora del cliente: se muestra solo el costo para GBM.",
     gbmLine: (amount) => `Para GBM: ${amount} esperados en horas extra`,
@@ -370,4 +404,59 @@ export function formatSearchDate(isoDate) {
  */
 export function formatSource({ type, reference }) {
   return type === "MP" ? `Informe ${reference}` : reference;
+}
+
+/**
+ * Texto para comparar en las búsquedas (D-V44): sin acentos, en minúsculas y sin espacios en los extremos.
+ * @param {string} [text]
+ * @returns {string}
+ */
+export function normalizeSearchText(text) {
+  return String(text === undefined || text === null ? "" : text)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * Clientes cuyo nombre incluye el texto buscado y, si se pide, que son del país elegido (D-V38, D-V44).
+ * Compara con `includes`: lo que escribe la persona nunca arma una expresión regular.
+ * @param {Array<{ name: string, country?: (string|null) }>} clients Lista de getClients.
+ * @param {{ name: string, country: string }} filters `country` es un código o «all».
+ * @returns {Array<object>} Lista nueva; la de entrada no cambia.
+ */
+export function filterClients(clients, { name, country }) {
+  const wanted = normalizeSearchText(name);
+  return clients.filter((client) => (
+    normalizeSearchText(client.name).includes(wanted) && (country === "all" || client.country === country)
+  ));
+}
+
+/**
+ * Filas de la tabla de propuestas de la prioridad elegida, en el orden elegido (D-V42).
+ * Por fecha, las propuestas sin fecha van al final en los dos sentidos y, con fechas iguales,
+ * se conserva el orden por prioridad que traen las filas.
+ * @param {Array<{ priority: string, recommendation: { latestSourceDate: (string|null) } }>} rows
+ * @param {{ priority: string, sort: string }} filters `priority`: all, high, medium o low;
+ *   `sort`: priority, newest u oldest.
+ * @returns {Array<object>} Lista nueva; la de entrada no cambia.
+ */
+export function filterAndSortRows(rows, { priority, sort }) {
+  const kept = priority === "all" ? [...rows] : rows.filter((row) => row.priority === priority);
+  if (sort !== "newest" && sort !== "oldest") {
+    return kept;
+  }
+  const direction = sort === "oldest" ? 1 : -1;
+  const dateOf = (row) => row.recommendation.latestSourceDate;
+  // Array.prototype.sort es estable: con fechas iguales queda el orden de entrada.
+  return kept.sort((a, b) => {
+    if (dateOf(a) === null || dateOf(b) === null) {
+      return (dateOf(a) === null) - (dateOf(b) === null);
+    }
+    if (dateOf(a) === dateOf(b)) {
+      return 0;
+    }
+    return (dateOf(a) < dateOf(b) ? -1 : 1) * direction;
+  });
 }

@@ -171,7 +171,7 @@ async function fetchSdlDataset(code) {
     throw new InvalidLinkError();
   }
   try {
-    return validateDataset(await response.json(), { requireFictitious: true });
+    return validateDataset(await response.json(), { requireFictitious: true, requireCountry: true });
   } catch {
     throw new InvalidLinkError();
   }

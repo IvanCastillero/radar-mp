@@ -164,3 +164,15 @@ describe("TC-F1-145: limpieza del motivo", () => {
     expect(recommendations.find((item) => item.id === "r01").reason).toBe("Ya se ejecutó");
   });
 });
+
+describe("TC-F1-178: filter_changed", () => {
+  it("envía solo type, visitId, occurredAt, tab, filter y value; un campo extra no sale", async () => {
+    useBackend();
+
+    await trackEvent("filter_changed", { tab: "clientes", filter: "name", value: "text", text: "x" });
+
+    await vi.waitFor(() => expect(backend.events).toHaveLength(1));
+    expect(Object.keys(backend.events[0]).sort()).toEqual(["filter", "occurredAt", "tab", "type", "value", "visitId"]);
+    expect(backend.events[0]).toMatchObject({ type: "filter_changed", tab: "clientes", filter: "name", value: "text" });
+  });
+});

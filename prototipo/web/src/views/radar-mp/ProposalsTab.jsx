@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useHistory, useLocation } from "react-router-dom";
 import PropTypes from "prop-types";
-import { Button, Checkbox, Popover, Select, Spin, Table, Tag, notification } from "antd";
+import { Button, Popover, Radio, Select, Spin, Table, Tag, notification } from "antd";
 import {
   getClients,
   getCostAssumptions,
@@ -21,12 +21,14 @@ import PriorityTag from "components/radar-mp/recommendations/PriorityTag.jsx";
 import SearchProposalsButton from "components/radar-mp/recommendations/SearchProposalsButton.jsx";
 import { ASSUMPTION_KEYS, formatPair } from "helpers/radar-mp/calculate-cost.js";
 import {
-  ASSUMPTION_UNITS, PRIORITIES, STATUS, TAB_KEYS, TEXTS, buildSearch, formatSource, getErrorMessage, getSdlParam,
+  ASSUMPTION_UNITS, PRIORITIES, STATUS, TAB_KEYS, TEXTS, buildSearch, filterAndSortRows, formatSource, getErrorMessage,
+  getSdlParam, normalizeSearchText,
 } from "views/radar-mp/helpers.js";
 import { useLoadState } from "views/radar-mp/use-load-state.js";
 
 const TEXT = TEXTS.proposals;
 const COST_TEXT = TEXTS.cost;
+const FILTER_TEXT = TEXT.filters;
 
 const priorityModifier = (priority) => (PRIORITIES[priority] ? PRIORITIES[priority].cssModifier : "neutral");
 
@@ -35,7 +37,7 @@ const samePair = (a, b) => (a === null || b === null ? a === b : a[0] === b[0] &
 const sameAssumptions = (a, b) => ASSUMPTION_KEYS.every((key) => samePair(a[key], b[key]));
 
 /**
- * Columna «Propuesta»: posición, prioridad y razón, «Nueva», texto, riesgo y fuentes (CA-08).
+ * Columna «Propuesta»: posición, prioridad y razón, «Nueva», texto, riesgo, fuentes y la fuente más reciente (CA-08, D-V42).
  * React escapa el texto: un <b> o un <script> se ve literal.
  */
 function renderProposal(row) {
@@ -53,6 +55,9 @@ function renderProposal(row) {
       </div>
       <div className={`radar-mp-risk-box radar-mp-risk-box--${priorityModifier(row.priority)}`}>{row.risk}</div>
       <div className="radar-mp-sources">{TEXT.sources(recommendation.sources.map(formatSource).join(", "))}</div>
+      {recommendation.latestSourceDate && (
+        <div className="radar-mp-sources">{TEXT.latestSource(recommendation.latestSourceDate)}</div>
+      )}
     </div>
   );
 }
@@ -146,19 +151,20 @@ function buildColumns(handlers) {
  * El cliente viene de ?client= y el panel de ajuste abierto, de ?rec=.
  * @component
  * @example
- * <ProposalsTab onClassificationSaved={handleClassification} onCostRowSaved={handleCost} />
+ * <ProposalsTab filters={filters} onFiltersChange={handleFiltersChange} onClassificationSaved={handleClassification} onCostRowSaved={handleCost} />
  * @param {object} props
+ * @param {{ priority: string, sort: string }} props.filters Filtros vigentes; viven en `Index` (D-V40).
+ * @param {function(object): void} props.onFiltersChange Recibe solo los filtros que cambian, por ejemplo `{ sort: "newest" }`.
  * @param {function(object): void} [props.onClassificationSaved] Recibe la propuesta tras clasificarla.
  * @param {function(object): void} [props.onCostRowSaved] Recibe la fila tras guardar un ajuste o una calificación.
  */
-function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
+function ProposalsTab({ filters, onFiltersChange, onClassificationSaved, onCostRowSaved }) {
   const history = useHistory();
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const clientParam = params.get("client");
   const recParam = params.get("rec");
   const sdl = getSdlParam(location.search);
-  const [highOnly, setHighOnly] = useState(false);
   const [tableVisible, setTableVisible] = useState(false);
   // Filas de costo actualizadas en esta visita (por id); reemplazan a las de la carga.
   const [savedCostRows, setSavedCostRows] = useState({});
@@ -218,14 +224,22 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
   const rows = (data.costs ? data.costs.recommendations : [])
     .filter((row) => proposalsById.has(row.id))
     .map((row) => ({ ...(savedCostRows[row.id] || row), recommendation: proposalsById.get(row.id) }));
-  const visibleRows = highOnly ? rows.filter((row) => row.priority === "high") : rows;
+  const visibleRows = filterAndSortRows(rows, filters);
   const current = data.clients.find((client) => client.id === data.clientId);
   const clientName = current ? current.name : "";
   const hourlyCost = data.costs ? data.costs.hourlyCost : null;
   const openRow = rows.find((row) => row.id === recParam && row.estimate);
-  const emptyText = highOnly && rows.length > 0 ? TEXT.emptyHigh : TEXT.empty;
+  const emptyText = rows.length > 0 && filters.priority !== "all" ? TEXT.emptyPriority(filters.priority) : TEXT.empty;
 
   const goToClient = (id) => history.push({ search: buildSearch(TAB_KEYS.PROPOSALS, id, undefined, sdl) });
+
+  // D-V43: elegir el mismo valor otra vez no cambia nada ni registra nada.
+  const changeFilter = (filter, value) => {
+    if (value !== filters[filter]) {
+      trackEvent("filter_changed", { tab: TAB_KEYS.PROPOSALS, filter, value });
+      onFiltersChange({ [filter]: value });
+    }
+  };
 
   const closeAdjust = async (assumptions) => {
     history.replace({ search: buildSearch(TAB_KEYS.PROPOSALS, data.clientId, undefined, sdl) });
@@ -248,12 +262,15 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
     <section className="radar-mp-card">
       <h2>{TEXT.title(clientName)}</h2>
       <p className="radar-mp-subtitle">{TEXT.subtitle}</p>
-      <div className="radar-mp-toolbar">
-        <label>
-          {TEXT.clientLabel}{" "}
+      {/* radar-mp-toolbar se conserva junto a la clase de la barra: las pruebas de las versiones anteriores la usan. */}
+      <div className="radar-mp-toolbar radar-mp-filter-bar">
+        <label className="radar-mp-filter-field radar-mp-filter-field--client">
+          <span className="radar-mp-filter-label">{TEXT.clientLabel}</span>
           <Select
+            showSearch
             value={data.clientId || undefined}
             onChange={goToClient}
+            filterOption={(input, option) => normalizeSearchText(option.props.children).includes(normalizeSearchText(input))}
             dropdownClassName="radar-mp-overlay"
             style={{ minWidth: 200 }}
             aria-label={TEXT.clientLabel}
@@ -265,9 +282,28 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
             ))}
           </Select>
         </label>
-        <Checkbox checked={highOnly} onChange={(event) => setHighOnly(event.target.checked)}>
-          {COST_TEXT.highOnly}
-        </Checkbox>
+        <div className="radar-mp-filter-field radar-mp-filter-field--priority" role="group" aria-labelledby="radar-mp-priority-label">
+          <span className="radar-mp-filter-label" id="radar-mp-priority-label">{FILTER_TEXT.priorityLabel}</span>
+          <Radio.Group value={filters.priority} onChange={(event) => changeFilter("priority", event.target.value)}>
+            {Object.entries(FILTER_TEXT.priorityOptions).map(([value, label]) => (
+              <Radio.Button key={value} value={value}>{label}</Radio.Button>
+            ))}
+          </Radio.Group>
+        </div>
+        <label className="radar-mp-filter-field radar-mp-filter-field--sort">
+          <span className="radar-mp-filter-label">{FILTER_TEXT.sortLabel}</span>
+          <Select
+            value={filters.sort}
+            onChange={(value) => changeFilter("sort", value)}
+            dropdownClassName="radar-mp-overlay"
+            style={{ minWidth: 200 }}
+            aria-label={FILTER_TEXT.sortLabel}
+          >
+            {Object.entries(FILTER_TEXT.sortOptions).map(([value, label]) => (
+              <Select.Option key={value} value={value}>{label}</Select.Option>
+            ))}
+          </Select>
+        </label>
         {data.proposals && (
           <Popover
             content={<p className="radar-mp-criterion-text">{data.proposals.criterion}</p>}
@@ -335,6 +371,8 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
 }
 
 ProposalsTab.propTypes = {
+  filters: PropTypes.shape({ priority: PropTypes.string, sort: PropTypes.string }).isRequired,
+  onFiltersChange: PropTypes.func.isRequired,
   onClassificationSaved: PropTypes.func,
   onCostRowSaved: PropTypes.func,
 };

@@ -171,3 +171,30 @@ describe("validateDataset con requireFictitious", () => {
     expect(() => validateDataset(t9q7w3r5xn, { requireFictitious: true })).not.toThrow();
   });
 });
+
+describe("país y fecha más reciente (5.5)", () => {
+  it("TC-F1-171: getClients trae country y null si el conjunto no lo trae", async () => {
+    resetMockStore({ latencyMs: 0, scenario: "normal", datasetName: "demo" });
+    expect((await getClients()).map((client) => client.country)).toEqual(["PA", "CR", "PA"]);
+
+    const dataset = JSON.parse(JSON.stringify(demo));
+    dataset.clients.forEach((client) => { delete client.country; });
+    resetMockStore({ latencyMs: 0, scenario: "normal", dataset });
+    expect((await getClients()).map((client) => client.country)).toEqual([null, null, null]);
+  });
+
+  it("TC-F1-171: latestSourceDate es la mayor fecha de las fuentes, o null, sin cambiar el orden", async () => {
+    resetMockStore({ latencyMs: 0, scenario: "normal", datasetName: "demo" });
+    const before = (await getRecommendations("c1")).recommendations;
+    const byId = Object.fromEntries(before.map((item) => [item.id, item.latestSourceDate]));
+    expect(byId.r01).toBe("2026-09-15");
+    expect(byId.r02).toBe("2026-10-03");
+
+    const dataset = JSON.parse(JSON.stringify(demo));
+    dataset.recommendations.find((item) => item.id === "r05").sources.forEach((source) => { source.date = null; });
+    resetMockStore({ latencyMs: 0, scenario: "normal", dataset });
+    const after = (await getRecommendations("c1")).recommendations;
+    expect(after.find((item) => item.id === "r05").latestSourceDate).toBeNull();
+    expect(after.map((item) => item.id)).toEqual(before.map((item) => item.id));
+  });
+});

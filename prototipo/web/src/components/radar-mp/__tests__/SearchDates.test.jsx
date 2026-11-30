@@ -1,16 +1,22 @@
-import React from "react";
+import React, { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as service from "api/services/radar-mp.service.js";
 import SearchProposalsButton from "components/radar-mp/recommendations/SearchProposalsButton.jsx";
 import ClientsTab from "views/radar-mp/ClientsTab.jsx";
-import { formatSearchDate } from "views/radar-mp/helpers.js";
+import { DEFAULT_FILTERS, formatSearchDate } from "views/radar-mp/helpers.js";
 
 vi.mock("api/services/radar-mp.service.js", () => ({ getClients: vi.fn(), searchProposals: vi.fn(), trackEvent: vi.fn() }));
 
 // 2026-11-04T03:00Z es 2026-11-03 22:00 en Panamá (UTC-5, sin horario de verano).
 const ISO_DATE = "2026-11-04T03:00:00.000Z";
+
+// Index guarda los filtros; aquí un contenedor mínimo hace lo mismo.
+function Harness() {
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  return <ClientsTab filters={filters} onFiltersChange={(changes) => setFilters((previous) => ({ ...previous, ...changes }))} />;
+}
 
 describe("Fechas en la zona horaria del navegador", () => {
   beforeAll(() => {
@@ -38,7 +44,7 @@ describe("Fechas en la zona horaria del navegador", () => {
     ]);
     render(
       <MemoryRouter initialEntries={["/main/radar-mp"]}>
-        <ClientsTab />
+        <Harness />
       </MemoryRouter>,
     );
 

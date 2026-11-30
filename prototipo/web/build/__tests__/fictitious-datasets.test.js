@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkFictitiousDatasets, fictitiousDatasetsPlugin } from "../fictitious-datasets.js";
 import demo from "../../src/api/mocks/radar-mp/fixtures/demo.json";
@@ -33,6 +34,23 @@ describe("checkFictitiousDatasets", () => {
     writeDataset("T4K2Q8M1ZP.json");
 
     expect(checkFictitiousDatasets(dir)).toEqual(["T4K2Q8M1ZP.json", "T9Q7W3R5XN.json"]);
+  });
+
+  it("TC-F1-170: falla nombrando el archivo si un conjunto no trae país", () => {
+    const noCountry = JSON.parse(JSON.stringify(demo));
+    delete noCountry.clients[0].country;
+    writeDataset("T4K2Q8M1ZP.json");
+    writeDataset("T9Q7W3R5XN.json", noCountry);
+
+    expect(() => checkFictitiousDatasets(dir)).toThrow(/T9Q7W3R5XN\.json/);
+  });
+
+  it("TC-F1-170: los conjuntos reales de datasets/sdl que están en el repositorio traen país", () => {
+    const sdlDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "datasets", "sdl");
+    const read = (name) => JSON.parse(fs.readFileSync(path.join(sdlDir, name), "utf8"));
+
+    expect(read("T4K2Q8M1ZP.json").clients.map((client) => client.country)).toEqual(["PA", "CR", "PA"]);
+    expect(read("T9Q7W3R5XN.json").clients.map((client) => client.country)).toEqual(["GT", "SV", "GT"]);
   });
 
   it("TC-F1-107: con la carpeta vacía devuelve una lista vacía", () => {
@@ -79,9 +97,12 @@ describe("checkFictitiousDatasets", () => {
   });
 
   it("los datasets de prueba de datasets/sdl pasan la revisión", () => {
+    // Solo los dos del repositorio: los demás de la carpeta (ignorados por git) los genera otra sesión
+    // y, desde la 5.5, el build exige que traigan país (D-V41).
     const realDir = path.resolve(__dirname, "../../datasets/sdl");
+    ["T4K2Q8M1ZP.json", "T9Q7W3R5XN.json"].forEach((name) => fs.copyFileSync(path.join(realDir, name), path.join(dir, name)));
 
-    expect(checkFictitiousDatasets(realDir)).toEqual(expect.arrayContaining(["T4K2Q8M1ZP.json", "T9Q7W3R5XN.json"]));
+    expect(checkFictitiousDatasets(dir)).toEqual(["T4K2Q8M1ZP.json", "T9Q7W3R5XN.json"]);
   });
 });
 
