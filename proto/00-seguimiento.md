@@ -43,7 +43,7 @@ Reemplaza las sesiones acompañadas de 30 minutos.
 | Frente | Sesión de Claude | Alcance | Estado |
 |---|---|---|---|
 | Gestión del proyecto | Esta sesión (gestora) | Seguimiento, coordinación, turnos de edición, preparación de decisiones | Activa |
-| Calculadora | «Calculadora de riesgos (costo de no actuar)» | Pestaña Propuestas y costo: cálculo, supuestos, categorías | v4 construida; espera la decisión de PA-C09 |
+| Calculadora | «Calculadora de riesgos (costo de no actuar)» | Pestaña Propuestas y costo: cálculo, supuestos, categorías | Revisiones 5.3 (textos) y 5.4 (desborde, balance interno) hechas e integradas en `feat/v5-semana-de-uso`. Pendientes menores: «≈ 55 %» en dos líneas y punto 6 de la guía. Siguen PA-C09, PA-C01 y PA-C07 |
 | Plataforma | Por abrir (Iván) | Ajustes del portal, aviso de datos ficticios, enlace por SDL, backend mínimo, analítica, despliegue en S3 | Sin abrir |
 | Generación de datos | «Skills de Claude que generan propuestas Radar MP» y «Generar propuestas Radar MP» | PDF y bitácoras ficticios realistas con IA; de ahí, `session.json` por SDL | Espera los PDF que pidió Iván |
 | Validación con SDL | Recomendada, sin abrir | Plan de la semana, guion de entrevista, análisis de uso y respuestas, decisión | Sin abrir |
@@ -64,7 +64,7 @@ Reemplaza las sesiones acompañadas de 30 minutos.
 | 3 | PA-08: permiso de Seguridad para pasar los PDF reales por Claude corporativo para anonimizarlos. Sigue aplicando aunque el sitio publique solo datos ficticios | Iván Castillero | Abierto |
 | 4 | Visto bueno de Seguridad o del dueño del sandbox para publicar el sitio con datos ficticios, y para la analítica | Iván Castillero | Abierto |
 | 5 | PA-06: confirmar los 5 SDL y la semana de uso | Iván Castillero | Abierto |
-| 6 | Lista de ajustes al prototipo que quiere Iván | Iván Castillero | Abierto |
+| 6 | Lista de ajustes al prototipo que quiere Iván | Iván Castillero | En parte resuelto: la v5.2 cubre los ajustes de plataforma y la 5.3 los textos de la calculadora |
 | 7 | Spec versión 5 aprobada por Iván | Iván Castillero | Espera 1 y 6 |
 
 ## 5. Decisiones pendientes que no bloquean
@@ -100,4 +100,8 @@ Riesgo de calendario: entre el 21-dic y el 8-ene hay fiestas. Si S1 o S2 se atra
 | 2026-11-09 | Prototipo v1 aprobado (extractor de recomendaciones). |
 | 2026-11-12 | v2: propuestas generadas con skills de Claude, botón «Buscar propuestas» simulado. v2.1: se retira la vista previa del correo. v3: la calculadora se une al portal. |
 | 2026-11-14 | v4 aprobada: una sola pestaña, «Propuestas y costo», con dos preguntas por propuesta. |
+| 2026-11-30 | Calculadora 5.4 (sin desborde; el balance pasa a dato interno, sin veredicto), commit 7033e90 en `feat/calculadora-5-4`. La 5.3 y la 5.4 ya están en `feat/v5-semana-de-uso`; falta integrarlas a `main` (decisión de Iván). Para una próxima revisión: el «≈ 55 %» que se parte en dos líneas y el punto 6 de la guía, que todavía dice «balance». |
+| 2026-11-30 | Decisión de Iván: el HTML de un solo archivo (`generacion/html/radar-mp-prototipo.html`) se envía hoy a distintas personas para pruebas informales. No guarda respuestas ni registra el uso, así que la retroalimentación se recoge por Teams. El lanzamiento oficial a los 5 SDL sigue siendo el sitio en S3 (v5.2) con el dev. |
+| 2026-11-30 | Calculadora 5.3 aprobada (rama `feat/calculadora-textos-5-3`): las columnas pasan a «Pérdida esperada si no se actúa (12 meses)» e «Inversión para actuar», con el desglose «Probabilidad de que ocurra · Si ocurre», ayudas por supuesto, descripción de categorías y la guía «Cómo leer esta tabla». Sin cambios de lógica ni de datos. Sesión de datos: 5 conjuntos ficticios por SDL (13 clientes, 53 propuestas, 18 altas) en `generacion/sdl-2026-11`, y un HTML de un solo archivo en la rama `feat/html-compartible`. |
+| 2026-11-29 | Versión 5.2 del portal construida (backend, plantilla SAM, enlace por SDL, franja de datos ficticios); PR #2 abierto. |
 | 2026-11-27 | Esta sesión pasa a ser la gestora. Guion unificado de 30 minutos. Cambia el plan de validación: sitio liberado 1 semana a 5 SDL en S3, con datos ficticios, analítica y entrevista posterior. |
