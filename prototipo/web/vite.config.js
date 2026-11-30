@@ -5,6 +5,7 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { fictitiousDatasetsPlugin } from "./build/fictitious-datasets.js";
 import { connectSrcCspPlugin } from "./build/connect-src-csp.js";
+import { antdIconsPlugin } from "./build/antd-icons.js";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const srcDir = path.resolve(rootDir, "src");
@@ -23,6 +24,8 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [
+      // El build de producción de antd 3 necesita estas dos correcciones para no quedar en blanco.
+      antdIconsPlugin(),
       react(),
       // D-V03: valida y publica los conjuntos por SDL; el build falla si alguno no es ficticio.
       fictitiousDatasetsPlugin({ dir: sdlDatasetsDir, command, serveSdl: datasetMode === "sdl" }),
@@ -32,6 +35,8 @@ export default defineConfig(({ command, mode }) => {
     // antd 3 arrastra librerías antiguas (draft-js, fbjs) que esperan la variable
     // `global` de Node; en el navegador se apunta a globalThis.
     define: { global: "globalThis" },
+    // rc-menu (antd 3) llama a require() dentro de un módulo ES; sin esto, el build no arranca.
+    build: { commonjsOptions: { transformMixedEsModules: true } },
     resolve: {
       alias: [
         { find: /^(views|components|api|helpers|hooks|assets)\//, replacement: `${srcDir}/$1/` },

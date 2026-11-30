@@ -23,4 +23,11 @@ describe("vite.config.js", () => {
 
     expect(config.plugins.flat().some((plugin) => plugin && plugin.name === "radar-mp-fictitious-datasets")).toBe(true);
   });
+
+  it("el build convierte require() en módulos mixtos y registra el plugin de íconos", () => {
+    const config = createConfig({ command: "build", mode: "production" });
+
+    expect(config.build.commonjsOptions.transformMixedEsModules).toBe(true);
+    expect(config.plugins.flat().some((plugin) => plugin && plugin.name === "radar-mp-antd-icons")).toBe(true);
+  });
 });
