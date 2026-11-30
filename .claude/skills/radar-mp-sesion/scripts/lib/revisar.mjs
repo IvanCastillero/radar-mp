@@ -13,7 +13,15 @@ export const PORTAL_FIXTURE = resolve(PROJECT_ROOT, "prototipo/web/src/api/mocks
 // Bloquean la entrega: datos personales o que no se pueden mostrar.
 const BLOCKING_PATTERNS = [
   { rule: "correo electrónico", pattern: /[\w.+-]+@[\w-]+(\.[\w-]+)+/ },
-  { rule: "dirección IP", pattern: /\b\d{1,3}(\.\d{1,3}){3}\b/ },
+  // Las versiones de producto (9.0.5.22, 11.5.9.0) también tienen cuatro números. Una IP se reconoce
+  // por un prefijo de red típico o por tener algún octeto de 100 o más.
+  {
+    rule: "dirección IP",
+    test: (value) => (value.match(/\b\d{1,3}(\.\d{1,3}){3}\b/g) || []).some((match) => {
+      const octets = match.split(".").map(Number);
+      return [10, 172, 192, 198, 203].includes(octets[0]) || octets.some((octet) => octet >= 100);
+    }),
+  },
   { rule: "teléfono", pattern: /(\+\d{1,3}[\s-]?)?\b\d{3,4}[\s-]\d{4}\b/ },
   { rule: "tratamiento seguido de nombre (Sr., Sra., Ing., Lic., Dr.)", pattern: /\b(Sr|Sra|Srta|Ing|Lic|Dr|Dra)\.?\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+/ },
   { rule: "usuario de dominio", pattern: /\b[\w-]+\\[\w.-]+\b/ },
@@ -66,7 +74,8 @@ export function reviewText(dataset, names = []) {
     fields
       .filter(([, value]) => typeof value === "string")
       .forEach(([path, value]) => {
-        BLOCKING_PATTERNS.filter(({ pattern }) => pattern.test(value)).forEach(({ rule }) => errors.push(`${path}: ${rule}`));
+        BLOCKING_PATTERNS.filter(({ pattern, test }) => (test ? test(value) : pattern.test(value)))
+          .forEach(({ rule }) => errors.push(`${path}: ${rule}`));
         const normalizedValue = normalize(value);
         if (normalizedNames.some((name) => normalizedValue.includes(name))) {
           errors.push(`${path}: contiene un nombre de la lista de nombres`);
@@ -83,15 +92,16 @@ export function reviewText(dataset, names = []) {
  * Valida con validate-dataset.js del portal.
  * @param {object} dataset Conjunto a validar.
  * @param {string} validatorPath Ruta del validador.
+ * @param {object} [options] Opciones del validador de la versión 5.2, por ejemplo { requireFictitious: true }.
  * @returns {Promise<string|null>} El detalle del error, o null si cumple.
  */
-export async function validateWithPortal(dataset, validatorPath = PORTAL_VALIDATOR) {
+export async function validateWithPortal(dataset, validatorPath = PORTAL_VALIDATOR, options = {}) {
   if (!existsSync(validatorPath)) {
     throw new Error(`No existe el validador del portal en ${validatorPath}`);
   }
   const { validateDataset } = await import(pathToFileURL(validatorPath).href);
   try {
-    validateDataset(dataset);
+    validateDataset(dataset, options);
     return null;
   } catch (error) {
     return error.details || error.message;
@@ -102,11 +112,11 @@ export async function validateWithPortal(dataset, validatorPath = PORTAL_VALIDAT
  * Corre todas las revisiones e imprime el resultado.
  * @returns {Promise<boolean>} true si el conjunto se puede entregar.
  */
-export async function runChecks(dataset, { names = [], validatorPath } = {}) {
+export async function runChecks(dataset, { names = [], validatorPath, validatorOptions = {} } = {}) {
   const { errors, warnings } = reviewText(dataset, names);
   warnings.forEach((warning) => console.error(`AVISO: ${warning}`));
   errors.forEach((error) => console.error(`ERROR: ${error}`));
-  const validationError = await validateWithPortal(dataset, validatorPath);
+  const validationError = await validateWithPortal(dataset, validatorPath || PORTAL_VALIDATOR, validatorOptions);
   if (validationError) {
     console.error(`ERROR de formato (validate-dataset.js): ${validationError}`);
   } else {

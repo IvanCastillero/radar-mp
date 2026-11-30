@@ -30,7 +30,9 @@ generacion/<corrida>/
   salida/session.json        # lo escribe radar-mp-sesion
 ```
 
-La referencia de un informe sigue el patrón `MP-<código del cliente>-<aaaa-mm>`, por ejemplo `MP-ALFA-2026-09`. En las bitácoras, la referencia de cada fuente es el número del ticket (`IN-000412`, `SR-000877`).
+La referencia de un informe sigue el patrón `MP-<código del cliente>-<aaaa-mm>`, por ejemplo `MP-ALFA-2026-09`. Si el cliente tiene un informe por producto en el mismo mes, se agrega el producto: `MP-ALFA-DB2-2026-09`. En las bitácoras, la referencia de cada fuente es el número del ticket (`IN-000412`, `SR-000877`).
+
+En `clientes.json`, cada cliente puede llevar `hourlyCost`: el costo por hora de servicio detenido como par `[mínimo, máximo]` en USD, o `null` si no se conoce. Lo usa la calculadora del costo de no actuar del portal.
 
 ## 1. Inventario
 
@@ -62,7 +64,7 @@ Con las notas de **todas** las fuentes del cliente a la vista:
 1. Agrupar los hallazgos que hablan del mismo problema o de la misma acción, aunque vengan de documentos distintos. Una propuesta puede apoyarse en varios informes y tickets; cada propuesta es una acción, no un documento.
 2. Descartar lo que ya se resolvió y lo que no lleva a una acción concreta (por ejemplo «los equipos se encuentran en buen estado»).
 3. Cruzar fuentes: un hallazgo del preventivo que coincide con incidentes es más urgente; un incidente repetido sin recomendación en los informes es una propuesta nueva; una recomendación que se repite mes a mes sin atenderse sube de prioridad.
-4. Asignar `priority` y `priorityReason` con [references/criterio.md](references/criterio.md).
+4. Asignar `priority`, `priorityReason` y `riskCategory` con [references/criterio.md](references/criterio.md).
 5. Redactar `text` y `risk` con [references/redaccion.md](references/redaccion.md).
 6. Si la persona responsable pasó un `session.json` anterior, comparar cada propuesta con las de ese cliente en el anterior. Si es la misma acción (aunque cambie la redacción o se sumen fuentes), poner en `previousId` el `id` anterior; si no, `null`. Así `radar-mp-sesion` marca `isNew`.
 
@@ -83,6 +85,7 @@ Escribir `trabajo/analisis/<clientId>.json`:
       "key": "so-bd-fuera-de-soporte",
       "priority": "high",
       "priorityReason": "Producto fuera de soporte",
+      "riskCategory": "unsupported_product",
       "text": "Actualizar el sistema operativo de los servidores de base de datos a una versión con soporte vigente.",
       "risk": "Si no se actúa, una falla no tendrá parche del fabricante y la recuperación dependerá de soluciones temporales.",
       "sources": [
@@ -95,6 +98,7 @@ Escribir `trabajo/analisis/<clientId>.json`:
 }
 ```
 
+- `riskCategory`: la clave de la fila de `criterio.md` que dio la prioridad.
 - `key`: identificador corto en kebab-case, único dentro del cliente. Solo sirve en el trabajo; el `id` final lo asigna `radar-mp-sesion`.
 - `sources`: sin repetir; `date` en `aaaa-mm-dd` (fecha del informe o de apertura del ticket) o `null` si no se conoce. Ordenar de la más reciente a la más antigua.
 - `sourcesRead` y `unreadable` son para el control de cobertura; no llegan al portal.

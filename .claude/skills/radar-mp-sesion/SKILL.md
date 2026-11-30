@@ -23,7 +23,9 @@ Preguntar a la persona responsable, si no lo dijo:
 node .claude/skills/radar-mp-sesion/scripts/armar-sesion.mjs --corrida generacion/<corrida> --anterior <session.json anterior> --sdl "<nombre>" --nombres generacion/<corrida>/trabajo/nombres.txt
 ```
 
-`--anterior`, `--sdl` y `--nombres` son opcionales. `--fecha <ISO 8601>` fija `generatedAt` (útil para repetir el ejemplo).
+`--anterior`, `--sdl` y `--nombres` son opcionales. `--fecha <ISO 8601>` fija `generatedAt` (útil para repetir el ejemplo). `--salida <archivo>` cambia la ruta del resultado.
+
+**Conjuntos ficticios por SDL (versión 5.2 del portal).** Agregar `--ficticio`, que marca el conjunto con `"fictitious": true` y exige esa marca al validar, y `--supuestos <archivo>`, que copia la tabla `costAssumptions` de la calculadora. Si el validador de esta carpeta no es el de la 5.2, pasar el de la rama con `--validador <ruta>`. Los conjuntos se nombran `<CÓDIGO>.json`, con el código seudónimo del SDL (10 a 12 caracteres A-Z y 0-9), y van en `prototipo/web/datasets/sdl/` de esa rama. Nunca llevan datos reales.
 
 Qué hace el script:
 
@@ -34,6 +36,8 @@ Qué hace el script:
 | `clients[].lastSearchAt` | `generatedAt` en los clientes analizados en esta corrida. Un cliente sin análisis conserva lo que tenía en la sesión anterior (o `null`) y sus propuestas anteriores, y se avisa. |
 | `recommendations[].id` | `previousId` si la propuesta ya existía; si no, el siguiente `<clientId>-rNN` libre. Nunca se reutiliza un id de la sesión anterior para otra propuesta. |
 | `recommendations[].isNew` | `true` si el cliente no tenía búsqueda anterior o si la propuesta no tiene `previousId`; `false` si ya existía. |
+| `clients[].hourlyCost` | Se copia de `clientes.json` si viene. |
+| `recommendations[].riskCategory` | Se copia del análisis si viene. |
 | Otros campos | Se copian del análisis. Las notas internas (`key`, `sourcesRead`, `unreadable`) no pasan al portal. |
 
 Antes de escribir, el script revisa:

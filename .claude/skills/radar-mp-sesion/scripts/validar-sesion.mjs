@@ -3,8 +3,9 @@
 //
 // Uso:
 //   node validar-sesion.mjs <session.json> [--nombres <archivo>] [--validador <ruta>]
-//                           [--copiar-al-portal] [--reemplazar]
+//                           [--copiar-al-portal] [--reemplazar] [--ficticio]
 //
+// --ficticio exige "fictitious": true (conjuntos por SDL de la versión 5.2 del portal).
 // --copiar-al-portal copia el archivo a prototipo/web/src/api/mocks/radar-mp/fixtures/session.json
 // (fuera de git). Si ya existe, solo lo reemplaza con --reemplazar.
 
@@ -20,6 +21,7 @@ async function main() {
       validador: { type: "string" },
       "copiar-al-portal": { type: "boolean", default: false },
       reemplazar: { type: "boolean", default: false },
+      ficticio: { type: "boolean", default: false },
     },
   });
   const sessionPath = positionals[0];
@@ -36,7 +38,11 @@ async function main() {
     process.exit(1);
   }
 
-  const ok = await runChecks(dataset, { names: readNames(values.nombres), validatorPath: values.validador });
+  const ok = await runChecks(dataset, {
+    names: readNames(values.nombres),
+    validatorPath: values.validador,
+    validatorOptions: { requireFictitious: values.ficticio },
+  });
   if (!ok) {
     process.exit(1);
   }
