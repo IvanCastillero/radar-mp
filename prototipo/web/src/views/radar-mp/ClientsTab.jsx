@@ -1,14 +1,15 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Spin, Table } from "antd";
 import { getClients } from "api/services/radar-mp.service.js";
 import LoadError from "components/radar-mp/LoadError.jsx";
-import { STATUS, TAB_KEYS, TEXTS, buildSearch, formatSearchDate, getErrorMessage } from "views/radar-mp/helpers.js";
+import { STATUS, TAB_KEYS, TEXTS, buildSearch, formatSearchDate, getErrorMessage, getSdlParam } from "views/radar-mp/helpers.js";
 import { useLoadState } from "views/radar-mp/use-load-state.js";
 
 const COLUMN_TEXTS = TEXTS.clients.columns;
 
-const COLUMNS = [
+// El enlace de cada fila conserva el código del SDL (CA-V05), por eso las columnas se arman con él.
+const buildColumns = (sdl) => [
   { title: COLUMN_TEXTS.name, dataIndex: "name", key: "name" },
   { title: COLUMN_TEXTS.segment, dataIndex: "segment", key: "segment" },
   { title: COLUMN_TEXTS.recommendationCount, dataIndex: "recommendationCount", key: "recommendationCount" },
@@ -20,7 +21,7 @@ const COLUMNS = [
     title: COLUMN_TEXTS.action,
     key: "action",
     render: (_, client) => (
-      <Link to={buildSearch(TAB_KEYS.PROPOSALS, client.id)}>{TEXTS.clients.viewProposals}</Link>
+      <Link to={buildSearch(TAB_KEYS.PROPOSALS, client.id, undefined, sdl)}>{TEXTS.clients.viewProposals}</Link>
     ),
   },
 ];
@@ -32,6 +33,7 @@ const COLUMNS = [
  * <ClientsTab />
  */
 function ClientsTab() {
+  const location = useLocation();
   const { status, data, error, reload } = useLoadState(getClients);
 
   if (status === STATUS.LOADING) {
@@ -50,7 +52,7 @@ function ClientsTab() {
       <p className="radar-mp-subtitle">{TEXTS.clients.subtitle}</p>
       <Table
         rowKey="id"
-        columns={COLUMNS}
+        columns={buildColumns(getSdlParam(location.search))}
         dataSource={data}
         pagination={{ pageSize: 10 }}
         locale={{ emptyText: TEXTS.clients.empty }}

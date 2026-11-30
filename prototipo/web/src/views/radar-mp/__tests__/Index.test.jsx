@@ -6,6 +6,8 @@ import * as service from "api/services/radar-mp.service.js";
 import Index from "views/radar-mp/Index.jsx";
 
 vi.mock("api/services/radar-mp.service.js", () => ({
+  isBackendEnabled: vi.fn(() => false),
+  trackEvent: vi.fn(),
   getMe: vi.fn(),
   getClients: vi.fn(),
   getRecommendations: vi.fn(),
@@ -93,5 +95,89 @@ describe("Index", () => {
 
     renderIndex("?tab=otra");
     expect(await screen.findByText("Todavía no hay clientes con propuestas.")).toBeInTheDocument();
+  });
+
+  describe("enlace no válido", () => {
+    const INVALID_TEXT = "Este enlace no es válido. Pide tu enlace a quien te invitó.";
+
+    beforeEach(() => {
+      service.getMe.mockResolvedValue({ displayName: null, role: null, sdlCode: null, linkStatus: "invalid" });
+      service.trackEvent = vi.fn();
+    });
+
+    it("TC-F1-104: muestra el texto exacto, la franja y ninguna pestaña", async () => {
+      renderIndex("?sdl=ZZZZ9ZZZZ9");
+
+      expect(await screen.findByText(INVALID_TEXT)).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(/Todos los datos de este sitio son ficticios/);
+      expect(screen.queryAllByRole("tab")).toHaveLength(0);
+      expect(screen.queryByText("No tiene acceso a este módulo")).not.toBeInTheDocument();
+    });
+
+    it("TC-F1-104: no llama a getClients, getRecommendations, getCostEstimates ni trackEvent", async () => {
+      renderIndex("?tab=propuestas&sdl=ZZZZ9ZZZZ9");
+
+      await screen.findByText(INVALID_TEXT);
+      expect(service.getClients).not.toHaveBeenCalled();
+      expect(service.getRecommendations).not.toHaveBeenCalled();
+      expect(service.getCostEstimates).not.toHaveBeenCalled();
+      expect(service.trackEvent).not.toHaveBeenCalled();
+    });
+
+    it("TC-F1-100: la franja aparece con linkStatus invalid", async () => {
+      renderIndex();
+
+      await screen.findByText(INVALID_TEXT);
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent(/Todos los datos de este sitio son ficticios/);
+    });
+  });
+
+  describe("franja de datos ficticios", () => {
+    const BANNER_TEXT = /Todos los datos de este sitio son ficticios/;
+
+    it("TC-F1-100: aparece con getMe pendiente", () => {
+      service.getMe.mockReturnValue(new Promise(() => {}));
+
+      renderIndex();
+
+      expect(screen.getByRole("status")).toHaveTextContent(BANNER_TEXT);
+    });
+
+    it("TC-F1-100: aparece con role null (sin acceso)", async () => {
+      service.getMe.mockResolvedValue({ displayName: "SDL de prueba", role: null });
+
+      renderIndex();
+
+      await screen.findByText("No tiene acceso a este módulo");
+      expect(screen.getByRole("status")).toHaveTextContent(BANNER_TEXT);
+    });
+
+    it("TC-F1-100: aparece con un error de carga", async () => {
+      service.getMe.mockRejectedValue(new Error("falla"));
+
+      renderIndex();
+
+      await screen.findByText("Reintentar");
+      expect(screen.getByRole("status")).toHaveTextContent(BANNER_TEXT);
+    });
+
+    it.each(["clients", "proposals", "summary"])("TC-F1-100: aparece en la pestaña %s", async (tab) => {
+      service.getMe.mockResolvedValue({ displayName: "SDL de prueba", role: "SDL" });
+      service.getRecommendations.mockResolvedValue([]);
+
+      renderIndex(`?tab=${tab}`);
+
+      await screen.findAllByRole("tab");
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent(BANNER_TEXT);
+    });
+
+    it("TC-F1-100: el encabezado dice «Prototipo» y no «datos de ejemplo»", () => {
+      service.getMe.mockReturnValue(new Promise(() => {}));
+
+      renderIndex();
+
+      expect(screen.getByText("Prototipo")).toBeInTheDocument();
+      expect(screen.queryByText(/datos de ejemplo/)).toBeNull();
+    });
   });
 });

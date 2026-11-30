@@ -24,6 +24,20 @@
   color: var(--radar-mp-text);
 }
 
+/* Franja de datos ficticios: texto azul oscuro sobre menta suave (contraste mayor a 4.5:1). */
+.radar-mp-banner.ant-alert {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--radar-mp-mint-soft);
+  color: var(--radar-mp-dark-blue);
+  border-bottom: 1px solid var(--radar-mp-border);
+}
+
+.radar-mp-banner .ant-alert-message {
+  color: var(--radar-mp-dark-blue);
+}
+
 .radar-mp-root {
   background: var(--radar-mp-surface-alt);
   min-height: 100vh;
@@ -347,6 +361,11 @@
 .radar-mp-search__date {
   color: var(--radar-mp-muted);
   font-size: 14px;
+}
+
+.radar-mp-search__note {
+  color: var(--radar-mp-muted);
+  font-size: 12px;
 }
 
 /* Controles. */

@@ -14,6 +14,9 @@ const LATENCY_MS = 300;
 const SEARCH_LATENCY_MS = 2000;
 const SCENARIOS = ["normal", "loading", "empty", "error", "denied"];
 
+/** Formato del código del SDL en `?sdl=` y en el nombre de los archivos de datasets/sdl (D-V02). */
+export const SDL_CODE_PATTERN = /^[A-Z0-9]{10,12}$/;
+
 /** Error de la capa simulada; el service lo traduce a ServiceError. */
 export class MockStoreError extends Error {
   /** @param {number} status Código de estado HTTP simulado. */
@@ -21,6 +24,14 @@ export class MockStoreError extends Error {
     super(`Error simulado ${status}`);
     this.name = "MockStoreError";
     this.status = status;
+  }
+}
+
+/** El enlace del SDL no es válido: sin código, con otro formato o sin conjunto de datos (CA-V04). */
+export class InvalidLinkError extends MockStoreError {
+  constructor() {
+    super(404);
+    this.name = "InvalidLinkError";
   }
 }
 
@@ -41,6 +52,8 @@ function createInitialConfig() {
     searchLatencyMs: SEARCH_LATENCY_MS,
     scenario: readScenarioFromSearch(search),
     datasetName: import.meta.env.VITE_RADAR_DATASET || "demo",
+    // Cadena de búsqueda del modo sdl; si es null, se lee de la URL en cada consulta.
+    search: null,
   };
 }
 
@@ -60,10 +73,30 @@ export const costAdjustments = new Map();
 /** Calificaciones del rango: id de recomendación → { rating, reason }. Solo en memoria. */
 export const costRatings = new Map();
 
+/** Eventos de uso registrados sin backend (D-V07), en orden. Solo en memoria; las pruebas los consultan. */
+export const trackedEvents = [];
+
+// Identificador de la visita: uno por carga de página (D-V07). Se crea al primer evento.
+let visitId = null;
+
+/** @returns {string} El visitId de esta carga, generado con crypto.randomUUID() la primera vez. */
+export function getVisitId() {
+  if (visitId === null) {
+    visitId = crypto.randomUUID();
+  }
+  return visitId;
+}
+
+/** @returns {string} Modo de datos activo: demo, session o sdl. */
+export function getDatasetMode() {
+  return config.datasetName;
+}
+
 /**
  * Reinicia el estado para pruebas.
  * @param {{ latencyMs?: number, searchLatencyMs?: number, scenario?: string, datasetName?: string,
- *   dataset?: object, requireCostAssumptions?: boolean }} [overrides] Las latencias son inyectables
+ *   search?: string, dataset?: object, requireCostAssumptions?: boolean }} [overrides] `search` fija la
+ *   cadena de búsqueda del modo sdl (por ejemplo "?sdl=T4K2Q8M1ZP") en lugar de leer la URL. Las latencias son inyectables
  *   para no esperar en cada caso; `dataset` reemplaza el archivo (pasa igual por la validación);
  *   `requireCostAssumptions` exige la tabla de supuestos en el conjunto inyectado, como en demo.json.
  */
@@ -73,6 +106,9 @@ export function resetMockStore(overrides = {}) {
   lastSearches.clear();
   costAdjustments.clear();
   costRatings.clear();
+  trackedEvents.length = 0;
+  // Simula una carga de página nueva: otro visitId.
+  visitId = null;
   datasetCache.clear();
 }
 
@@ -84,6 +120,19 @@ export function getSearchLatencyMs() {
 /** @returns {string} Escenario activo. */
 export function getScenario() {
   return config.scenario;
+}
+
+/**
+ * Código del SDL del enlace actual, solo en modo sdl.
+ * @returns {(string|null)} El código si cumple el formato; null en demo y session, o si falta o es inválido.
+ */
+export function getSdlCode() {
+  if (config.datasetName !== "sdl") {
+    return null;
+  }
+  const search = config.search === null ? window.location.search : config.search;
+  const code = new URLSearchParams(search).get("sdl");
+  return code !== null && SDL_CODE_PATTERN.test(code) ? code : null;
 }
 
 function wait(ms) {
@@ -108,13 +157,50 @@ export async function simulateRequest({ isRead = true, latencyMs } = {}) {
   return undefined;
 }
 
+// Descarga el conjunto del código (D-V01). El formato se validó antes: un código manipulado
+// nunca llega a armar la URL. Respuesta no ok, JSON ilegible o conjunto inválido: enlace no válido.
+// Una falla de red es otra cosa (puede reintentarse): sube como error de carga.
+async function fetchSdlDataset(code) {
+  let response;
+  try {
+    response = await fetch(`/data/sdl/${code}.json`);
+  } catch {
+    throw new MockStoreError(500);
+  }
+  if (!response.ok) {
+    throw new InvalidLinkError();
+  }
+  try {
+    return validateDataset(await response.json(), { requireFictitious: true });
+  } catch {
+    throw new InvalidLinkError();
+  }
+}
+
+async function readSdlDataset() {
+  const code = getSdlCode();
+  if (code === null) {
+    throw new InvalidLinkError();
+  }
+  const key = `sdl:${code}`;
+  if (!datasetCache.has(key)) {
+    datasetCache.set(key, await fetchSdlDataset(code));
+  }
+  return datasetCache.get(key);
+}
+
 /**
  * Entrega el conjunto de datos activo; vacío en el escenario "empty".
  * @returns {Promise<object>} Conjunto con la forma de la sección 3.2 de la especificación.
  * @throws {MockStoreError} 500 si el conjunto pedido no existe.
+ * @throws {InvalidLinkError} En modo sdl, si el enlace no es válido.
  * @throws {DatasetValidationError} Si el conjunto no cumple la sección 3.2.
  */
 export async function readDataset() {
+  if (config.datasetName === "sdl" && !config.dataset) {
+    const sdlDataset = await readSdlDataset();
+    return config.scenario === "empty" ? { ...sdlDataset, clients: [], recommendations: [] } : sdlDataset;
+  }
   if (!config.dataset && !datasetCache.has(config.datasetName)) {
     const loader = DATASET_LOADERS[`./fixtures/${config.datasetName}.json`];
     if (!loader) {

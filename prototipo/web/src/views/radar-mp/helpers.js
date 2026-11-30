@@ -1,3 +1,5 @@
+import moment from "moment";
+
 /** Claves de pestaña, usadas en el parámetro ?tab= de la URL. */
 export const TAB_KEYS = {
   CLIENTS: "clientes",
@@ -28,6 +30,7 @@ export const STATUS = {
   LOADING: "LOADING",
   READY: "READY",
   DENIED: "DENIED",
+  INVALID_LINK: "INVALID_LINK",
   ERROR: "ERROR",
 };
 
@@ -57,7 +60,10 @@ export const TAB_TITLES = {
 export const TEXTS = {
   moduleTitle: "Radar de mantenimiento preventivo",
   moduleCaption: "Propuestas de mantenimientos preventivos y bitácoras",
-  sampleDataBadge: "Prototipo · datos de ejemplo",
+  sampleDataBadge: "Prototipo",
+  fictitiousBanner: "Todos los datos de este sitio son ficticios, generados para probar el prototipo. "
+    + "No corresponden a clientes, personas ni contratos reales.",
+  desktopRecommended: "Este prototipo está pensado para usarse en computadora.",
   loading: "Cargando información...",
   loadError: "No se pudo cargar la información. Intente de nuevo en unos minutos.",
   retry: "Reintentar",
@@ -107,7 +113,10 @@ export const TEXTS = {
     searching: "Buscando propuestas...",
     lastSearch: (date) => `Última búsqueda: ${date}`,
     noSearches: "Sin búsquedas",
-    done: (count, clientName) => `Búsqueda terminada: ${count} propuestas nuevas para ${clientName}.`,
+    simulated: "Simulado en el prototipo",
+    done: (count, clientName) => `Búsqueda terminada: ${count} ${pluralize(count, "propuesta nueva", "propuestas nuevas")} para ${clientName}.`,
+    doneDescription: "En el prototipo la búsqueda es simulada: las propuestas ya están cargadas. "
+      + "En la versión final, esto analizaría los informes y bitácoras más recientes del cliente.",
     error: "No se pudo completar la búsqueda. Intente de nuevo.",
   },
   classification: {
@@ -124,6 +133,8 @@ export const TEXTS = {
   summary: {
     title: "Resumen de la sesión",
     subtitle: "Señales de ASM-01 a partir de sus clasificaciones. Se exporta al cerrar la sesión de prueba.",
+    // D-V26: con backend las respuestas se guardan solas y no hay nada que exportar.
+    subtitleSaved: "Señales de ASM-01 a partir de sus clasificaciones. Sus respuestas se guardan solas.",
     columns: {
       clientName: "Cliente",
       classified: "Clasificadas",
@@ -269,9 +280,10 @@ export function getSaveErrorMessage(error) {
  * @param {string} tab Una de TAB_KEYS.
  * @param {string} [clientId] Cliente de la pestaña «Propuestas y costo».
  * @param {string} [recommendationId] Propuesta con el panel de ajuste abierto.
- * @returns {string} Por ejemplo "?tab=propuestas&client=c1".
+ * @param {string|null} [sdl] Código del SDL del enlace; se conserva al final para no perderlo (CA-V05).
+ * @returns {string} Por ejemplo "?tab=propuestas&client=c1&sdl=T4K2Q8M1ZP".
  */
-export function buildSearch(tab, clientId, recommendationId) {
+export function buildSearch(tab, clientId, recommendationId, sdl) {
   const params = new URLSearchParams({ tab });
   if (clientId) {
     params.set("client", clientId);
@@ -279,16 +291,40 @@ export function buildSearch(tab, clientId, recommendationId) {
   if (recommendationId) {
     params.set("rec", recommendationId);
   }
+  if (sdl) {
+    params.set("sdl", sdl);
+  }
   return `?${params.toString()}`;
 }
 
 /**
- * Fecha aaaa-mm-dd de una fecha ISO 8601 (en UTC, igual para todos los equipos).
+ * Lee el código del SDL de la cadena de búsqueda de la URL.
+ * @param {string} search Por ejemplo "?tab=clientes&sdl=T4K2Q8M1ZP".
+ * @returns {string|null} El valor de `sdl`, o null si falta. El service valida su formato.
+ */
+export function getSdlParam(search) {
+  return new URLSearchParams(search).get("sdl");
+}
+
+/**
+ * Elige el singular o el plural según el conteo: solo el 1 va en singular.
+ * @param {number} count
+ * @param {string} singular Por ejemplo "propuesta".
+ * @param {string} plural Por ejemplo "propuestas".
+ * @returns {string}
+ */
+export function pluralize(count, singular, plural) {
+  return count === 1 ? singular : plural;
+}
+
+/**
+ * Fecha aaaa-mm-dd de una fecha ISO 8601 en la zona horaria del navegador.
  * @param {string|null} [isoDate]
  * @returns {string} La fecha, o «Sin búsquedas» si no hay.
  */
 export function formatSearchDate(isoDate) {
-  return isoDate ? isoDate.slice(0, 10) : TEXTS.search.noSearches;
+  // moment formatea en hora local; recortar el ISO (UTC) cambiaría el día para quien está en otra zona.
+  return isoDate ? moment(isoDate).format("YYYY-MM-DD") : TEXTS.search.noSearches;
 }
 
 /**

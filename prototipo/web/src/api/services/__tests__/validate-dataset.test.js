@@ -7,6 +7,24 @@ function cloneDemo() {
 }
 
 describe("validateDataset", () => {
+  it.each([
+    ["un cliente con id c/1", (d) => { d.clients[0].id = "c/1"; d.recommendations.forEach((r) => { if (r.clientId === "c1") { r.clientId = "c/1"; } }); }, "clients[0].id"],
+    ["una propuesta con id de 41 caracteres", (d) => { d.recommendations[0].id = "r".repeat(41); }, "recommendations[0].id"],
+    ["una propuesta con id con espacio", (d) => { d.recommendations[0].id = "r 01"; }, "recommendations[0].id"],
+  ])("TC-F1-134: rechaza %s", (_, mutate, field) => {
+    const dataset = cloneDemo();
+    mutate(dataset);
+
+    expect(() => validateDataset(dataset)).toThrow(expect.objectContaining({ details: expect.stringContaining(field) }));
+  });
+
+  it("TC-F1-134: acepta ids de 40 caracteres con guion y guion bajo", () => {
+    const dataset = cloneDemo();
+    dataset.recommendations[0].id = `r-${"a_".repeat(19)}`;
+
+    expect(() => validateDataset(dataset)).not.toThrow();
+  });
+
   it("TC-F1-42: acepta demo.json", () => {
     expect(validateDataset(demo)).toBe(demo);
   });

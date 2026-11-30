@@ -114,6 +114,8 @@ describe("recorrido de Radar MP", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Buscar propuestas/ }));
     expect(await screen.findByText("Búsqueda terminada: 2 propuestas nuevas para Cliente Beta.")).toBeInTheDocument();
+    expect(screen.getByText(/En el prototipo la búsqueda es simulada: las propuestas ya están cargadas\./)).toBeInTheDocument();
+    expect(screen.getByText("Simulado en el prototipo")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ver el aviso por correo" })).not.toBeInTheDocument();
     expect(window.location.search).toBe("?tab=propuestas&client=c2");
     expect(screen.getByText("Propuestas para Cliente Beta")).toBeInTheDocument();

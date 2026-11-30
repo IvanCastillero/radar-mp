@@ -1,21 +1,31 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useHistory, useLocation } from "react-router-dom";
 import { Spin, Tabs } from "antd";
-import { getMe } from "api/services/radar-mp.service.js";
+import { getMe, isBackendEnabled, trackEvent } from "api/services/radar-mp.service.js";
+import FictitiousDataBanner from "components/radar-mp/FictitiousDataBanner.jsx";
 import LoadError from "components/radar-mp/LoadError.jsx";
 import ModuleHeader from "components/radar-mp/ModuleHeader.jsx";
+import InvalidLinkView from "components/Shared/InvalidLinkView.jsx";
 import NoAccessView from "components/Shared/NoAccessView.jsx";
 import ClientsTab from "views/radar-mp/ClientsTab.jsx";
 import CostSummarySection from "views/radar-mp/CostSummarySection.jsx";
 import ProposalsTab from "views/radar-mp/ProposalsTab.jsx";
 import SummaryTab from "views/radar-mp/SummaryTab.jsx";
 import {
-  STATUS, TAB_ALIASES, TAB_KEYS, TAB_TITLES, TEXTS, buildSearch, getErrorMessage,
+  STATUS, TAB_ALIASES, TAB_KEYS, TAB_TITLES, TEXTS, buildSearch, getErrorMessage, getSdlParam,
 } from "views/radar-mp/helpers.js";
 import "views/radar-mp/radar-mp.css";
 
 const ROLE_SDL = "SDL";
 const AVAILABLE_TABS = [TAB_KEYS.CLIENTS, TAB_KEYS.PROPOSALS, TAB_KEYS.SUMMARY];
+
+// Un getMe sin linkStatus (demo, session) cuenta como enlace válido.
+function resolveStatus(me) {
+  if (me.linkStatus === "invalid") {
+    return STATUS.INVALID_LINK;
+  }
+  return me.role === ROLE_SDL ? STATUS.READY : STATUS.DENIED;
+}
 
 /**
  * Vista raíz del módulo Radar MP: resuelve el rol con getMe() antes de cualquier
@@ -36,6 +46,8 @@ function Index() {
   // Propuestas con calificación o ajuste de costo en esta sesión (ProposalsTab avisa por callback).
   const [costActivityIds, setCostActivityIds] = useState(() => new Set());
   const hasSessionData = classifiedIds.size > 0 || costActivityIds.size > 0;
+  // site_opened se registra una sola vez por carga de la vista, aunque getMe se repita con «Reintentar».
+  const siteOpenedRef = useRef(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -43,7 +55,11 @@ function Index() {
     getMe()
       .then((me) => {
         if (isMounted) {
-          setStatus(me.role === ROLE_SDL ? STATUS.READY : STATUS.DENIED);
+          setStatus(resolveStatus(me));
+          if (me.linkStatus !== "invalid" && !siteOpenedRef.current) {
+            siteOpenedRef.current = true;
+            trackEvent("site_opened");
+          }
         }
       })
       .catch((err) => {
@@ -57,10 +73,10 @@ function Index() {
     };
   }, [attempt]);
 
-  // Clasificaciones, calificaciones y ajustes viven solo en memoria: se pide confirmación
-  // antes de cerrar o recargar.
+  // Sin backend, clasificaciones, calificaciones y ajustes viven solo en memoria: se pide
+  // confirmación antes de cerrar o recargar. Con backend ya se guardaron solos (D-V11).
   useEffect(() => {
-    if (!hasSessionData) {
+    if (!hasSessionData || isBackendEnabled()) {
       return undefined;
     }
     const confirmLeave = (event) => {
@@ -104,39 +120,27 @@ function Index() {
   const tabParam = Object.prototype.hasOwnProperty.call(TAB_ALIASES, rawTab) ? TAB_ALIASES[rawTab] : rawTab;
   const activeTab = AVAILABLE_TABS.includes(tabParam) ? tabParam : TAB_KEYS.CLIENTS;
 
-  const changeTab = (key) => history.push({ search: buildSearch(key) });
+  const changeTab = (key) => {
+    trackEvent("tab_changed", { tab: key });
+    history.push({ search: buildSearch(key, undefined, undefined, getSdlParam(location.search)) });
+  };
 
+  let content;
   if (status === STATUS.LOADING) {
-    return (
-      <div className="radar-mp-root">
-        <ModuleHeader />
-        <div className="radar-mp-state">
-          <Spin tip={TEXTS.loading} />
-        </div>
+    content = (
+      <div className="radar-mp-state">
+        <Spin tip={TEXTS.loading} />
       </div>
     );
-  }
-  if (status === STATUS.ERROR) {
-    return (
-      <div className="radar-mp-root">
-        <ModuleHeader />
-        <LoadError message={getErrorMessage(error)} onRetry={retry} />
-      </div>
-    );
-  }
-  if (status === STATUS.DENIED) {
-    return (
-      <div className="radar-mp-root">
-        <ModuleHeader />
-        <NoAccessView title={TEXTS.noAccessTitle} description={TEXTS.noAccessDescription} />
-      </div>
-    );
-  }
-
-  return (
-    <div className="radar-mp-root">
-      <ModuleHeader />
-      {/* destroyInactiveTabPane: al volver a una pestaña se recarga su lista. */}
+  } else if (status === STATUS.ERROR) {
+    content = <LoadError message={getErrorMessage(error)} onRetry={retry} />;
+  } else if (status === STATUS.INVALID_LINK) {
+    content = <InvalidLinkView />;
+  } else if (status === STATUS.DENIED) {
+    content = <NoAccessView title={TEXTS.noAccessTitle} description={TEXTS.noAccessDescription} />;
+  } else {
+    content = (
+      /* destroyInactiveTabPane: al volver a una pestaña se recarga su lista. */
       <Tabs activeKey={activeTab} onChange={changeTab} destroyInactiveTabPane className="radar-mp-tabs">
         <Tabs.TabPane tab={TAB_TITLES[TAB_KEYS.CLIENTS]} key={TAB_KEYS.CLIENTS}>
           <ClientsTab />
@@ -152,6 +156,15 @@ function Index() {
           <CostSummarySection />
         </Tabs.TabPane>
       </Tabs>
+    );
+  }
+
+  // La franja va fuera de cualquier rama: debe verse en todos los estados (CA-V01).
+  return (
+    <div className="radar-mp-root">
+      <FictitiousDataBanner />
+      <ModuleHeader />
+      {content}
     </div>
   );
 }

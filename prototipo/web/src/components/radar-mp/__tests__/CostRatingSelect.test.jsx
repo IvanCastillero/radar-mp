@@ -96,16 +96,41 @@ describe("CostRatingSelect", () => {
     expect(selectedText(container)).toBe("Sin calificar");
   });
 
-  it("TC-F1-83: si falla el guardado desde el modal, el modal se cierra y vuelve el valor anterior", async () => {
-    const onSave = vi.fn().mockRejectedValue({ apiMessage: "El motivo debe tener entre 10 y 300 caracteres." });
+  it("TC-F1-123: si falla el guardado desde el modal, sigue abierto con el texto y un segundo Guardar que resuelve lo cierra", async () => {
+    const onSave = vi.fn()
+      .mockRejectedValueOnce({ apiMessage: "No se pudo guardar la calificación. Intente de nuevo." })
+      .mockResolvedValueOnce({ id: "r01", rating: "notCredible", reason: "1234567890" });
     const { container } = renderSelect({ onSave, rating: "credibleWouldUse" });
 
     await chooseOption(container, "No creíble");
     typeReason("1234567890");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
 
-    expect(await screen.findByText("El motivo debe tener entre 10 y 300 caracteres.")).toBeInTheDocument();
-    await waitFor(() => expect(document.querySelector(".ant-modal-wrap").style.display).toBe("none"));
+    expect(await screen.findByText("No se pudo guardar la calificación. Intente de nuevo.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Guardar" })).not.toHaveClass("ant-btn-loading"));
+    expect(document.querySelector(".ant-modal-wrap")).toBeVisible();
+    expect(screen.getByRole("textbox")).toHaveValue("1234567890");
     expect(selectedText(container)).toBe("Creíble y lo usaría");
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(document.querySelector(".ant-modal-wrap").style.display).toBe("none"));
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(selectedText(container)).toBe("No creíble");
+  });
+
+  it("TC-F1-123: mientras guarda desde el modal, este sigue abierto con Guardar en carga", async () => {
+    let resolveSave;
+    const onSave = vi.fn(() => new Promise((resolve) => { resolveSave = resolve; }));
+    const { container } = renderSelect({ onSave });
+
+    await chooseOption(container, "No creíble");
+    typeReason("1234567890");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /Guardar/ })).toHaveClass("ant-btn-loading"));
+    expect(document.querySelector(".ant-modal-wrap")).toBeVisible();
+    resolveSave({ id: "r01", rating: "notCredible", reason: "1234567890" });
+    await waitFor(() => expect(document.querySelector(".ant-modal-wrap").style.display).toBe("none"));
   });
 });

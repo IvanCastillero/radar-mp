@@ -1,5 +1,7 @@
 # Especificación del prototipo: radar-mp-lista-priorizada
 
+Versión 5.2 (2026-11-27). La 5.2 corrige la 5.1 con la segunda auditoría de seguridad (sección 10, V10), que prevalece sobre V1 a V9 donde las contradice. La 5.1 corrigió la 5 con la primera auditoría (V9). La 5 prepara el sitio para una semana de uso libre con 5 SDL, publicado en el sandbox de AWS con datos ficticios: su especificación es la sección 10 y prevalece sobre las secciones 1 a 9 donde las contradice. Encargo de origen: `proto/encargos/2026-11-27-plataforma-v5.md`.
+
 Versión 4 (2026-11-14). Reemplaza a la versión 3 aprobada el 2026-11-12; los cambios están en la sección 8. La 2.1 retira la HU03 y la pestaña Aviso por correo. La 3 une la calculadora del costo de no actuar (feature F02) al portal en un solo prototipo: su especificación es la sección 9. La 4 une las pestañas Propuestas y Costo de no actuar en una sola, «Propuestas y costo», y cambia cómo se muestra y se compara el costo (decisiones D-C15 a D-C22).
 
 Insumos: `proto/01-brief.md` versión 2.1 (ASM-01, F01, HU01 y HU02) y `proto/02-diseno.md` versión 2 (pantallas, estados y textos). Módulo: `radar-mp`. Prefijo de clases CSS: `radar-mp-`.
@@ -680,3 +682,337 @@ flowchart LR
 Siguen abiertos del brief: PA-C01 (quién aprueba la tabla), PA-C02 (tarifa fuera de horario y moneda), PA-C03 (ver Q-C01), PA-C04 (categoría en los skills; mientras tanto aplica D-C06) y PA-C05 (Control Desk).
 
 Observación para la sesión con el SDL (versión 4): con la tabla provisional y `hourlyCost` de `[400, 1200]`, el balance da 4 «No actuar cuesta más», 1 «Parecido» y 6 «Actuar cuesta más» entre las 11 categorías. Es un efecto de los valores ficticios, no del cálculo; conviene decirlo en el paso 1 del guion (`02-diseno.md`, sección C6).
+
+## 10. Versión 5: semana de uso con 5 SDL
+
+Encargo: `proto/encargos/2026-11-27-plataforma-v5.md` (sesión gestora, con las decisiones de Iván Castillero del 2026-11-27). Durante una semana, 5 SDL usan el portal solos, cada uno con su enlace, publicado en el sandbox de AWS del equipo y con datos ficticios. El portal guarda lo que cada uno hace y responde. Un dev del equipo revisa y despliega.
+
+Fuera de alcance: guía de bienvenida dentro del sitio, versión para celular, caja de comentarios por propuesta, bitácoras en el portal, login real y cambios a la lógica de costo.
+
+### V1. Decisiones
+
+| ID | Decisión | Por qué |
+|---|---|---|
+| D-V01 | **Tres modos de datos**, con `VITE_RADAR_DATASET`: `demo` (por defecto, como hoy), `session` (como hoy, solo en `localhost`) y `sdl` (nuevo). En `sdl`, el conjunto se elige con `?sdl=<CÓDIGO>` y se descarga en tiempo de ejecución desde `/data/sdl/<CÓDIGO>.json`. | Las pruebas y el desarrollo siguen igual. Los códigos no quedan escritos en el JavaScript publicado: quien abre el código del sitio no ve los de los demás SDL. |
+| D-V02 | **El código del SDL identifica, no autentica.** Tiene de 10 a 12 caracteres `A-Z` y `0-9`, generados al azar (revisión 5.1, D-V16), no se deduce del nombre, y la relación código-persona la guarda Iván Castillero fuera del repositorio. Quien tenga un enlace puede responder en nombre de ese código. Se acepta porque los datos son ficticios y el sitio vive una semana. | Encargo, punto 2. Se aparta de la sección 9.2 de la guía (autenticación en todo recurso no público): desviación declarada, aceptable para un prototipo con datos ficticios. |
+| D-V03 | **Build solo con datos ficticios.** Los conjuntos por SDL viven en `prototipo/web/datasets/sdl/<CÓDIGO>.json`. Un plugin de Vite valida cada uno con `validateDataset(..., { requireFictitious: true })` y lo copia a `dist/data/sdl/`; si alguno no trae `"fictitious": true` o no pasa la validación, el build falla. El nombre de archivo debe cumplir el formato del código. Se mantiene el bloqueo actual: si existe `fixtures/session.json`, el build falla. | Encargo, punto 2. |
+| D-V04 | **Backend mínimo en el sandbox de AWS:** API Gateway HTTP API, una Lambda en Node 22 desde la 5.2 (D-V27) sin dependencias propias (usa el AWS SDK v3 que trae el runtime) y una tabla de DynamoDB, en una sola plantilla de AWS SAM (`prototipo/deploy/template.yaml`) con región y nombres como parámetros. | Encargo, punto 3. Se aparta de la sección 4 de la guía (API del Hub en Node 16 con Express y MySQL): Node 16 y Node 20 ya no tienen soporte en Lambda y Express no aporta nada en una sola función. La Lambda conserva la separación del Hub en rutas, controlador, validación y acceso a datos. Desviación declarada. |
+| D-V05 | **El backend solo guarda; el cálculo sigue en el navegador.** El service conserva el estado en memoria de `mock-store.js` y `calculateCost` como hoy. Con backend, cada escritura se valida en el service, se envía al backend y solo si responde bien se aplica en memoria. Al abrir el sitio, el service lee lo guardado del código y lo aplica en memoria antes de resolver la primera lectura. | No se toca la lógica de costo (es de la sesión de calculadora) y el cambio a backend queda dentro del service. |
+| D-V06 | **Componente → service → apiClient.** `src/api/api-client.js` envuelve `fetch` con tiempo límite de 10 s, JSON, sin cookies ni credenciales (`credentials: "omit"`), y convierte cualquier falla en `ServiceError` con un `apiMessage` genérico. La URL llega por `VITE_RADAR_API_URL`. Sin esa variable, el portal funciona en memoria, como hoy. | Encargo, punto 3. Se usa `fetch` en lugar de axios (el Hub usa axios) para no instalar dependencias (D-09). |
+| D-V07 | **Eventos de uso** con una lista cerrada de tipos (sección V3.3), sin textos libres, sin textos de propuestas ni nombres de clientes: solo ids, la pestaña, el valor elegido y las claves de supuestos ajustados. Cada carga de página genera un `visitId` aleatorio (`crypto.randomUUID()`) para contar visitas. Si el envío de un evento falla, se ignora sin avisar al SDL. Sin backend, los eventos quedan en una lista en memoria (para las pruebas). | Encargo, punto 3: saber si entraron, cuántas veces y qué hicieron. |
+| D-V08 | **Se guarda la última respuesta por propuesta** (PA-10) y el historial queda en los eventos: cada `classification_saved` y `cost_rated` lleva el valor elegido, sin el motivo. | El historial cuesta poco con eventos y no duplica motivos de texto libre. PA-10 queda resuelto así salvo que Iván Castillero pida otra cosa. |
+| D-V09 | **Exportación sin endpoint público.** La lectura de todo para el final de la semana no es una ruta de la API: es una invocación directa de la Lambda (`aws lambda invoke` con `{"action":"export","format":"csv"}` o `"json"`), que solo puede hacer alguien con permiso de IAM en el sandbox. Los SDL no tienen forma de llamarla. | Encargo, punto 3 («lo usan el dev o Iván, no los SDL»). Evita poner una clave en el sitio o una ruta con autenticación aparte. Se aparta del texto del encargo («un endpoint de lectura»): mismo fin, menor superficie. |
+| D-V10 | **Sitio en S3 privado detrás de CloudFront**, en la misma plantilla: bucket con todo el acceso público bloqueado, Origin Access Control, HTTPS, la política administrada de cabeceras de seguridad y una CloudFront Function que reescribe `/main/*` a `/index.html`. No se usan páginas de error que devuelvan `index.html`. | La sección 9.9 de la guía exige TLS y el sitio web de S3 solo sirve HTTP y exige lectura pública. Sin respuestas de error con `index.html`, un código inexistente da 403 y no se confunde con un conjunto válido. El encargo deja CloudFront como opción; aquí se recomienda por defecto. |
+| D-V11 | **Con backend no hay exportaciones ni aviso al salir.** «Resumen de la sesión» muestra los dos resúmenes sin «Exportar resumen» ni «Exportar calificaciones del costo», y `beforeunload` no se registra. Sin backend, todo queda como en la versión 4. | Encargo, punto 7: las respuestas ya se guardan solas. |
+| D-V12 | **Plan B diseñado, no construido** (sección V6): Google Analytics 4 y `localStorage`. Solo se implementa si Iván Castillero lo confirma, con una revisión de esta spec. | Encargo, punto 3. |
+| D-V13 | **Pruebas del backend con el ejecutor nativo de Node** (`node --test`), sin dependencias. La Lambda recibe el almacén por inyección: las pruebas usan un almacén en memoria; el adaptador de DynamoDB no se prueba en local y se revisa en el ensayo del dev. `npm run test:ci` en `prototipo/` corre las pruebas del sitio y las del backend. | D-09: no instalar dependencias. |
+
+**Cómo se levanta** (además de lo de la sección 1):
+
+```bash
+cd "/Users/ivanmanuel/Radar MP/prototipo/web" && VITE_RADAR_DATASET=sdl npm run dev
+```
+
+El sitio queda en `http://localhost:5173/main/radar-mp?sdl=T4K2Q8M1ZP`. Sin `VITE_RADAR_API_URL`, guarda en memoria.
+
+### V2. Árbol de archivos
+
+```text
+prototipo/
+  package.json                                   # test:ci corre web y backend (cambia)
+  .gitignore                                     # datasets/sdl salvo los de prueba (cambia)
+  web/
+    vite.config.js                               # plugin de conjuntos ficticios; base de la URL (cambia)
+    build/fictitious-datasets.js                 # nuevo: checkFictitiousDatasets(dir) y el plugin que copia datasets/sdl al build
+    build/__tests__/fictitious-datasets.test.js  # nuevo
+    datasets/sdl/T4K2Q8M1ZP.json, T9Q7W3R5XN.json        # nuevos: dos variantes ficticias de demo.json, solo para probar
+    .env.example                                 # VITE_RADAR_DATASET=sdl y VITE_RADAR_API_URL (cambia)
+    src/api/api-client.js                        # nuevo (D-V06)
+    src/api/services/radar-mp.service.js         # código del SDL, persistencia, eventos, linkStatus (cambia)
+    src/api/services/__tests__/radar-mp-v5.service.test.js   # nuevo
+    src/api/mocks/radar-mp/mock-store.js         # carga por código, aplicar lo guardado (cambia)
+    src/api/mocks/radar-mp/validate-dataset.js   # fictitious y requireFictitious (cambia)
+    src/api/mocks/radar-mp/fixtures/demo.json    # "fictitious": true (cambia)
+    src/api/endpoints/radar-mp.endpoints.js      # rutas del backend de la versión 5 (cambia)
+    src/views/radar-mp/Index.jsx                 # franja, enlace no válido, eventos, sin beforeunload con backend (cambia)
+    src/views/radar-mp/helpers.js                # textos nuevos, buildSearch con sdl, pluralize, fechas locales (cambia)
+    src/views/radar-mp/SummaryTab.jsx, CostSummarySection.jsx   # sin botones con backend (cambian)
+    src/views/radar-mp/ProposalsTab.jsx          # evento client_opened (cambia)
+    src/components/radar-mp/FictitiousDataBanner.jsx            # nuevo
+    src/components/radar-mp/ModuleHeader.jsx     # etiqueta «Prototipo» (cambia)
+    src/components/radar-mp/recommendations/SearchProposalsButton.jsx   # texto «Simulado», aviso nuevo, evento (cambia)
+    src/components/radar-mp/recommendations/ClassificationSelect.jsx, ReasonModal.jsx   # texto del motivo hasta guardar (cambian)
+    src/components/radar-mp/cost/CostRatingSelect.jsx, RatingReasonModal.jsx            # ídem (cambian)
+    src/components/Shared/InvalidLinkView.jsx    # nuevo
+    + pruebas nuevas o ajustadas en __tests__/ de cada carpeta
+  backend/                                       # nuevo (D-V04)
+    package.json                                 # "type": "module", test: node --test; sin dependencias
+    src/index.mjs                                # handler de la Lambda: arma el almacén de DynamoDB
+    src/radar-mp.routes.mjs                      # tabla de rutas y despacho
+    src/radar-mp.controller.mjs                  # respuestas { success, data, message }
+    src/radar-mp.validation.mjs                  # validación de código, ids, cuerpos y eventos
+    src/radar-mp.db.mjs                          # adaptador de DynamoDB
+    src/memory-store.mjs                         # almacén en memoria para pruebas
+    src/export.mjs                               # exportación a CSV o JSON (D-V09)
+    test/*.test.mjs
+  deploy/                                        # nuevo
+    template.yaml                                # AWS SAM: S3, CloudFront, HTTP API, Lambda, DynamoDB
+    README.md                                    # guía para el dev
+```
+
+Lo que se retire va al scratchpad de la sesión de plataforma; no se borra nada.
+
+### V3. Datos y contratos
+
+#### V3.1 Conjunto por SDL
+
+Misma forma de las secciones 3.2 y C3.2, más un campo obligatorio en el modo `sdl` y en el build:
+
+| Campo | Regla |
+|---|---|
+| `fictitious` | `true`. `validateDataset(dataset, { requireFictitious: true })` rechaza el conjunto si falta o no es `true`. En los modos `demo` y `session` el campo es opcional, para no romper los `session.json` existentes. |
+
+- `demo.json` lleva `"fictitious": true`.
+- `T4K2Q8M1ZP.json` y `T9Q7W3R5XN.json` son variantes de `demo.json` con otros clientes ficticios (otros nombres y otras propuestas, sin datos reales). Sirven para probar mientras la sesión de datos entrega los 5 conjuntos. Los 5 reales se nombran con el código del SDL y quedan fuera de git (`.gitignore`), igual que su relación con las personas.
+- El service valida el código con `/^[A-Z0-9]{10,12}$/` **antes** de pedir el archivo; un código con otro formato no genera ninguna petición.
+
+#### V3.2 Service (`radar-mp.service.js`), cambios
+
+| Función | Cambio |
+|---|---|
+| `getMe()` | En modo `sdl` devuelve `{ displayName, role, sdlCode, linkStatus }`. `linkStatus` es `"valid"` si el código tiene formato, el archivo existe y pasa la validación; si no, `"invalid"` con `role: null` y sin cargar datos. En `demo` y `session`, `linkStatus: "valid"` y `sdlCode: null`. Con backend, además, lee lo guardado del código (`GET /sdl/{code}/answers`) y lo aplica en memoria; si esa lectura falla, rechaza con 500 «No se pudo cargar la información. Intente de nuevo en unos minutos.». |
+| `saveClassification`, `saveCostRating`, `saveCostAdjustment`, `searchProposals` | Validan igual que hoy. Con backend, envían la respuesta (`PUT`) y solo si el backend responde bien la aplican en memoria. Si falla, rechazan con el `apiMessage` de guardado de hoy y la memoria no cambia. Después de guardar, registran su evento. |
+| `trackEvent(type, data)` | Nueva. Arma el evento con `visitId`, `occurredAt` (ISO) y los campos permitidos del tipo; lo envía con `POST /sdl/{code}/events` sin esperar la respuesta para seguir. Nunca rechaza. |
+| `isBackendEnabled()` | Nueva. `true` si existe `VITE_RADAR_API_URL` y el modo es `sdl`. La usan Index y Resumen para D-V11. |
+| `getSessionSummary`, `getCostSummary` | Sin cambios: se calculan sobre la memoria, que ya tiene lo guardado. |
+
+#### V3.3 Eventos
+
+| `type` | Campos además de `visitId` y `occurredAt` | Dónde se registra |
+|---|---|---|
+| `site_opened` | ninguno | Index, cuando `getMe` resuelve con `linkStatus: "valid"` |
+| `tab_changed` | `tab` en `clientes`, `propuestas`, `resumen` | Index, al cambiar de pestaña |
+| `client_opened` | `clientId` | ProposalsTab, al mostrar un cliente |
+| `classification_saved` | `recommendationId`, `value` (clave de clasificación) | service, tras guardar |
+| `cost_rated` | `recommendationId`, `value` (clave de calificación) | service, tras guardar |
+| `assumptions_adjusted` | `recommendationId`, `fields` (claves de `ASSUMPTION_KEYS`) | service, tras guardar |
+| `search_clicked` | `clientId` | SearchProposalsButton, al pulsar |
+
+#### V3.4 API del backend
+
+Base: la URL de la HTTP API. Respuestas `{ success, data, message }` con `message` en español. Solo `GET`, `PUT` y `POST`. CORS solo para el origen del sitio (parámetro `SiteOrigin`, o el dominio de CloudFront de la misma plantilla), métodos `GET, PUT, POST, OPTIONS` y cabecera `content-type`.
+
+| Método y ruta | Cuerpo | Respuesta | Errores |
+|---|---|---|---|
+| `GET /sdl/{code}/answers` | ninguno | `{ classifications: { [recId]: { classification, reason } }, costRatings: { [recId]: { rating, reason } }, costAdjustments: { [recId]: { [key]: par o null } }, searches: { [clientId]: searchedAt } }` | 404 «El enlace no es válido.» si el código no está en `allowed-ids.json` |
+| `PUT /sdl/{code}/classifications/{recId}` | `{ classification, reason }` | la respuesta guardada | 400 con el campo; 404 |
+| `PUT /sdl/{code}/cost-ratings/{recId}` | `{ rating, reason }` | ídem | 400; 404 |
+| `PUT /sdl/{code}/cost-adjustments/{recId}` | `{ assumptions }` (solo las claves que difieren de la tabla; vacío borra) | ídem | 400; 404 |
+| `PUT /sdl/{code}/searches/{clientId}` | `{ searchedAt }` | ídem | 400; 404 |
+| `POST /sdl/{code}/events` | un evento de la sección V3.3 | `{ received: true }` | 400; 404 |
+
+Validación en la Lambda (`radar-mp.validation.mjs`, guía 9.5), con lista blanca y en este orden:
+
+- Cuerpo de 4 KB como máximo y JSON válido; si no, 400 «La solicitud no es válida.».
+- `code` cumple `/^[A-Z0-9]{10,12}$/` y está en `allowed-ids.json` (revisión 5.1, D-V14); si no, 404.
+- `recId` y `clientId` cumplen `/^[A-Za-z0-9_-]{1,40}$/`.
+- `classification` y `rating` en las listas de las secciones 5 y C5. El motivo se recorta: de 5 a 300 caracteres con «Incorrecta» y «Sin valor», de 10 a 300 con «Creíble, pero no lo usaría» y «No creíble»; con las demás opciones se descarta.
+- Ajustes: claves en `ASSUMPTION_KEYS`; cada valor es un par de números finitos, ≥ 0, mínimo ≤ máximo, probabilidad ≤ 100, o `null` solo en `hourlyCost`. Es una copia de las reglas de `validateAssumptions`; si la sesión de calculadora cambia esas reglas, hay que cambiar las dos.
+- Fechas ISO 8601. Evento: `type` en la lista de V3.3, solo sus campos permitidos (otro campo da 400), `visitId` UUID.
+- Los 400 nombran el campo, no repiten el valor.
+
+#### V3.5 Tabla de DynamoDB
+
+Una tabla, facturación por demanda, cifrado en reposo por defecto (AES-256 con clave administrada por AWS) y TTL en `expiresAt` a 120 días.
+
+| `pk` | `sk` | Atributos |
+|---|---|---|
+| `SDL#<code>` | `ANSWER#classification#<recId>` | `classification`, `reason`, `updatedAt`, `expiresAt` |
+| `SDL#<code>` | `ANSWER#costRating#<recId>` | `rating`, `reason`, `updatedAt`, `expiresAt` |
+| `SDL#<code>` | `ANSWER#costAdjustment#<recId>` | `assumptions`, `updatedAt`, `expiresAt` |
+| `SDL#<code>` | `ANSWER#search#<clientId>` | `searchedAt`, `updatedAt`, `expiresAt` |
+| `SDL#<code>` | `EVENT#<occurredAt>#<uuid>` | el evento, `receivedAt`, `expiresAt` |
+
+Un `PUT` reemplaza la respuesta anterior; si la clasificación vuelve a `pending` o la calificación a `pending`, o los ajustes quedan vacíos, se borra el elemento.
+
+**Exportación** (D-V09): la Lambda invocada con `{ "action": "export", "format": "csv" }` devuelve `{ fileName, content }`, con `fileName` `radar-mp-export-aaaa-mm-dd-hhmm.csv` (o `.json`). El CSV (UTF-8 con BOM, campos entre comillas y neutralización de fórmulas como en la sección 4) tiene el encabezado `row_type,sdl_code,item_id,value,reason,detail,occurred_at` y una fila por respuesta (`classification`, `cost_rating`, `cost_adjustment`, `search`) y por evento (`event`). Con `"format": "json"` devuelve los elementos tal como están en la tabla.
+
+#### V3.6 Infraestructura (`prototipo/deploy/template.yaml`)
+
+- **Parámetros:** `ProjectName` (por defecto `radar-mp-proto`), `SiteOrigin` (opcional; si falta, el dominio de CloudFront). La región es la del despliegue.
+- **Recursos:** bucket S3 privado con todo el acceso público bloqueado y cifrado SSE-S3; distribución de CloudFront con OAC, `redirect-to-https`, TLS 1.2 como mínimo, la política administrada `SecurityHeadersPolicy` y la CloudFront Function de D-V10; HTTP API con CORS y límite de 10 solicitudes por segundo (ráfaga de 20) en la etapa por defecto; Lambda `nodejs22.x` (D-V27), 128 MB, 10 s, con permisos solo de `GetItem`, `PutItem`, `DeleteItem` y `Query` sobre su tabla (y `Scan` para la exportación); grupo de logs con retención de 30 días; tabla de DynamoDB de V3.5.
+- **Salidas:** URL del sitio, URL de la API, nombre del bucket, id de la distribución y nombre de la función.
+- **Logs de la Lambda:** una línea JSON por solicitud con `requestId`, ruta, código del SDL y estado. Nunca el cuerpo, los motivos ni las cabeceras.
+- Sin secretos: el sitio no lleva claves; la URL de la API es pública por diseño (D-V02).
+
+`prototipo/deploy/README.md`, para el dev: requisitos (AWS CLI y SAM CLI con credenciales del sandbox), qué crea la plantilla, `sam deploy --guided` con los parámetros, cómo construir el sitio con `VITE_RADAR_DATASET=sdl` y `VITE_RADAR_API_URL`, `aws s3 sync dist/ s3://<bucket> --delete` e invalidación de CloudFront, cómo agregar los conjuntos de los 5 SDL y sus códigos, cómo exportar al final (D-V09), cómo borrar todo (`sam delete`, vaciando antes el bucket; la tabla se borra con la pila) y una estimación de tiempo y de costo.
+
+### V4. Interfaz
+
+Textos exactos:
+
+- **Franja de datos ficticios** (`FictitiousDataBanner`): «Todos los datos de este sitio son ficticios, generados para probar el prototipo. No corresponden a clientes, personas ni contratos reales.» `Alert` de antd `type="warning"`, `banner`, con ícono, sin botón de cerrar, `role="status"`, fija arriba (`position: sticky; top: 0`). Fondo y texto con los tokens de advertencia permitidos y contraste de al menos 4.5:1. Se muestra en todas las pestañas y estados, incluidos carga, error, sin acceso y enlace no válido.
+- **Pantallas angostas:** con menos de 1024 px de ancho (`window.matchMedia("(max-width: 1023px)")`, que se escucha al cambiar), la franja agrega una segunda línea: «Este prototipo está pensado para usarse en computadora.».
+- **ModuleHeader:** la etiqueta pasa de «Prototipo · datos de ejemplo» a «Prototipo».
+- **Enlace no válido** (`InvalidLinkView`): «Este enlace no es válido. Pide tu enlace a quien te invitó.». No hay pestañas ni se llama a otras funciones del service.
+- **Buscar propuestas:** junto al botón, en texto pequeño, «Simulado en el prototipo». Al terminar, `notification.success` con el mensaje «Búsqueda terminada: {n} {propuesta nueva | propuestas nuevas} para {cliente}.» y la descripción «En el prototipo la búsqueda es simulada: las propuestas ya están cargadas. En la versión final, esto analizaría los informes y bitácoras más recientes del cliente.».
+- **Singular y plural:** `pluralize(n, singular, plural)` en `helpers.js`. Se usa en todos los textos con conteo armados en el código: el aviso de búsqueda y cualquier otro que se encuentre al revisar `helpers.js` y las vistas (se listan en el reporte de construcción).
+- **Fechas:** se muestran en la zona horaria del navegador (`moment(iso).format("YYYY-MM-DD")`, que usa la hora local), no recortando el texto ISO, que es UTC.
+- **Modales de motivo** (`ReasonModal` y `RatingReasonModal`): al pulsar «Guardar» el modal sigue abierto con `confirmLoading` hasta que el service responde. Si guarda, se cierra. Si falla, aparece `notification.error` y el modal sigue abierto con el texto escrito.
+- **`buildSearch`** conserva `sdl` en todos los enlaces y cambios de pestaña, junto con `tab`, `client` y `rec`.
+
+### V5. Criterios de aceptación
+
+#### HU-V01 Aviso de datos ficticios
+
+- **CA-V01** La franja de V4 aparece en todas las pestañas y estados (carga, lista, vacío, error, sin acceso y enlace no válido), sin botón de cerrar, con ícono y `role="status"`. El `ModuleHeader` dice «Prototipo» y ya no dice «datos de ejemplo».
+- **CA-V02** Con menos de 1024 px aparece además «Este prototipo está pensado para usarse en computadora.»; con 1024 o más, no. Cambia sin recargar al cambiar el ancho.
+
+#### HU-V02 Enlace por SDL
+
+- **CA-V03** En modo `sdl`, `?sdl=T4K2Q8M1ZP` carga los clientes de `T4K2Q8M1ZP.json` y `?sdl=T9Q7W3R5XN` los de `T9Q7W3R5XN.json`.
+- **CA-V04** Sin `?sdl=`, con un código de otro formato (por ejemplo `../x`, `abc1` o `ABCDEFG`) o con uno que no tiene archivo, se muestra `InvalidLinkView` y no se llama a ninguna función de datos. Con formato inválido no se hace ninguna petición de red.
+- **CA-V05** `buildSearch` conserva `sdl` al cambiar de pestaña, al pulsar «Ver propuestas», al cambiar de cliente y al abrir o cerrar «Ajustar supuestos».
+- **CA-V06** `validateDataset` con `requireFictitious: true` rechaza un conjunto sin `fictitious` o con `fictitious: false`; sin la opción, lo acepta.
+- **CA-V07** El plugin del build falla si algún archivo de `datasets/sdl/` no trae `"fictitious": true`, no pasa `validateDataset` o tiene un nombre que no cumple el formato del código; si todos cumplen, los copia a `dist/data/sdl/`. El build sigue fallando si existe `fixtures/session.json`.
+
+#### HU-V03 Guardar respuestas y uso
+
+- **CA-V08** Con backend, cada guardado (clasificación, calificación, ajuste, búsqueda) envía su `PUT` y solo cambia la memoria si responde bien; si el backend falla, la vista muestra el error de guardado de hoy y el valor anterior.
+- **CA-V09** Con backend, al abrir el sitio el service lee lo guardado y lo aplica: la pestaña «Propuestas y costo» muestra las clasificaciones, calificaciones y ajustes de antes, y Resumen los cuenta. Si la lectura falla, se ve el error con «Reintentar».
+- **CA-V10** Se registran los eventos de V3.3 con sus campos y ninguno más; ninguno lleva motivos, textos de propuestas ni nombres de clientes. Un fallo al enviarlos no muestra nada al SDL.
+- **CA-V11** Sin `VITE_RADAR_API_URL`, el portal no hace ninguna petición al backend (respuestas ni eventos) y se comporta como en la versión 4 (las pruebas de TC-F1-12 a TC-F1-97 siguen en verde).
+- **CA-V12** La Lambda responde según V3.4: guarda y lee por código; rechaza con 404 un código fuera de `allowed-ids.json`, con 400 un cuerpo de más de 4 KB, JSON inválido, un id con otro formato, valores fuera de lista, motivos fuera de rango, ajustes inválidos y eventos con campos de más. Los 400 nombran el campo.
+- **CA-V13** La Lambda no escribe en los logs cuerpos, motivos ni cabeceras; ante un error interno responde 500 con «No se pudo procesar la solicitud.» sin detalle técnico.
+- **CA-V14** La exportación (D-V09) devuelve el CSV de V3.5 con BOM, el encabezado exacto, una fila por respuesta y por evento, y neutralización de fórmulas. No existe una ruta HTTP de exportación.
+- **CA-V15** La plantilla define los recursos y parámetros de V3.6: bucket con acceso público bloqueado, CloudFront con OAC y HTTPS, CORS solo para el origen del sitio, límite de solicitudes, permisos de la Lambda solo sobre su tabla, logs con retención y TTL en la tabla. El README cubre los puntos de V3.6.
+- **CA-V16** Con backend, «Resumen de la sesión» no muestra «Exportar resumen» ni «Exportar calificaciones del costo», y `beforeunload` no se registra aunque haya respuestas. Sin backend, los dos botones y el aviso siguen como en la versión 4.
+
+#### HU-V04 Ajustes conocidos
+
+- **CA-V17** Junto a «Buscar propuestas» se lee «Simulado en el prototipo»; el aviso al terminar tiene el mensaje y la descripción de V4, con «1 propuesta nueva» en singular, y el clic registra `search_clicked`.
+- **CA-V18** Las fechas se muestran en la zona horaria del navegador: `2026-11-04T03:00:00.000Z` se ve como `2026-11-03` con `TZ=America/Panama`.
+- **CA-V19** En los dos modales de motivo, si el guardado falla, el modal sigue abierto con el texto escrito; si guarda, se cierra.
+
+### V6. Plan B (diseñado, no se construye sin confirmación)
+
+Si el dev no puede montar el backend:
+
+- **Eventos a Google Analytics 4**, con los mismos tipos y campos de V3.3, el código del SDL como propiedad de usuario (`user_properties.sdl_code`) y sin textos de propuestas, motivos ni nombres de clientes. Requiere un id de medición de GA4 en `VITE_RADAR_GA4_ID` y cargar el script de Google: se aparta de la corrección H-02 (sin fuente externa) y hay que ajustar la CSP de CloudFront.
+- **Respuestas en `localStorage`**, con la clave `radar-mp:<código>`, para no perderlas al recargar. Se aparta de D-06 y D-C08 (nada en el almacenamiento del navegador); es aceptable porque los datos son ficticios. Al final de la semana, cada SDL tendría que exportar sus CSV, porque sus respuestas solo están en su navegador.
+- Sin backend, el sitio igual se publica con la plantilla de V3.6 sin la API, la Lambda ni la tabla.
+
+### V7. Seguridad
+
+- **Clasificación PG-SDI-024:** desde la 5.1 se propone **GBM Sensitivo** (D-V21); la propuesta original de GBM Interno queda reemplazada. Lo confirma Seguridad o el dueño del sandbox (Q-V01).
+- **Datos personales:** ninguno en el código, los conjuntos ni la tabla. Los motivos son texto libre: la ayuda pide no escribir nombres, y no se puede verificar. La relación código-persona queda fuera del repositorio y de AWS.
+- **Entrada externa:** todo lo que llega a la Lambda se valida con lista blanca (V3.4). Los conjuntos se validan en el build y otra vez al cargarlos. El código del SDL se valida antes de armar una URL.
+- **Salida:** los textos se siguen mostrando como texto plano; el CSV de exportación neutraliza fórmulas.
+- **Secretos:** ninguno en el sitio ni en el repositorio. La Lambda usa su rol de IAM.
+- **Comunicaciones:** HTTPS con TLS 1.2 o superior en CloudFront y en API Gateway; cabeceras de seguridad por política administrada.
+- **Desviaciones declaradas:** D-V02 (sin autenticación), D-V04 (Lambda en lugar de la API del Hub), D-V06 (`fetch` en lugar de axios), D-V09 (exportación por invocación directa) y, solo si se activa, el plan B.
+- **Revisión:** el subagente `proto-auditor` revisa el backend y la plantilla después de construir.
+
+```mermaid
+flowchart LR
+    subgraph Z1[Zona 1: navegador del SDL]
+        B[Portal con datos ficticios en memoria]
+    end
+    subgraph Z2[Zona 2: sandbox de AWS del equipo]
+        CF[CloudFront + S3 privado: sitio y conjuntos ficticios]
+        GW[API Gateway HTTP API con CORS y límite]
+        L[Lambda: validación]
+        D[(DynamoDB: respuestas y eventos por código)]
+    end
+    subgraph Z3[Zona 3: dev o Iván con IAM]
+        X[Exportación CSV o JSON]
+    end
+    CF -->|HTTPS| B
+    B -->|HTTPS, sin credenciales| GW --> L --> D
+    X -->|aws lambda invoke| L
+```
+
+| ID | Pregunta | Responsable |
+|---|---|---|
+| Q-V01 | Clasificación del sitio, la tabla y las exportaciones (se propone GBM Sensitivo desde la 5.1, D-V21) y visto bueno para publicar en el sandbox (bloqueo 4 del seguimiento). | Iván Castillero, con Seguridad o el dueño del sandbox |
+| Q-V02 | Si el sandbox permite crear CloudFront, API Gateway, Lambda y DynamoDB con la cuenta del dev, y en qué región. | Iván Castillero, con el dev (bloqueo 1) |
+| Q-V03 | Quién borra la pila, el bucket, la tabla y las exportaciones al cerrar la validación, y con qué evidencia (se suma a Q-02). | Iván Castillero |
+
+### V8. Puntos abiertos y avisos
+
+| ID | Punto | Responsable |
+|---|---|---|
+| PA-V01 | Confirmar el plan B solo si el dev no puede montar el backend. | Iván Castillero |
+| PA-V02 | Los 5 códigos de SDL y sus conjuntos de datos ficticios. | Iván Castillero y la sesión de datos |
+| PA-10 | Se propone cerrarlo con D-V08. | Iván Castillero |
+
+**Para la sesión de calculadora:** la versión 5 no cambia la lógica de costo ni sus textos. Toca `saveCostAdjustment` y `saveCostRating` solo para persistir (D-V05), `CostRatingSelect` y `RatingReasonModal` para conservar el motivo hasta guardar (CA-V19) y `CostSummarySection` para ocultar su botón con backend (D-V11). La Lambda copia las reglas de `validateAssumptions` (V3.4): si PA-C09 o PA-C07 las cambian, hay que actualizar las dos copias.
+
+### V9. Revisión 5.1: correcciones de la auditoría de seguridad
+
+Origen: auditoría del subagente `proto-auditor` sobre la versión 5 construida (2026-11-27). Prevalece sobre V1 a V8. Los códigos de prueba pasan a ser `T4K2Q8M1ZP` y `T9Q7W3R5XN` (D-V16); sus archivos se renombran, no se borran.
+
+#### V9.1 Decisiones
+
+| ID | Decisión | Por qué |
+|---|---|---|
+| D-V14 | **Lista blanca de ids por código.** `prototipo/deploy/build-allowed-ids.mjs` lee `prototipo/web/datasets/sdl/*.json` y escribe `prototipo/backend/src/allowed-ids.json` con `{ "<CÓDIGO>": { "recommendations": [ids], "clients": [ids] } }`. La Lambda lo carga al arrancar y falla si falta o no tiene ningún código. Los códigos válidos son sus claves: se retira `SDL_CODES` y el parámetro `SdlCodes`. Un `recId` o `clientId` que no está en la lista de ese código da 404 «El recurso no existe.». El archivo queda fuera de git. | Hallazgo 1: hoy cada id inventado crea un elemento nuevo sin límite. Además los códigos ya no quedan en `samconfig.toml` ni en la consola de CloudFormation (hallazgo 7). |
+| D-V15 | **Tope de eventos y fechas acotadas.** Cada código tiene un contador (`pk SDL#<code>`, `sk COUNTER#events`) que se incrementa con `UpdateItem` condicional; con 5000 eventos, `POST /events` responde 429 «Se alcanzó el límite de eventos.» y no guarda (el portal lo ignora, como cualquier falla de eventos). `occurredAt` y `searchedAt` deben estar a menos de 24 horas de la hora del servidor; si no, 400. | Hallazgo 1. Con D-V14 y D-V15, un código tiene como máximo unos 5000 eventos y 4 respuestas por id de su conjunto. |
+| D-V16 | **Códigos de 10 a 12 caracteres** `A-Z` y `0-9`, generados con `crypto.randomInt` (comando en el README), sin prefijos comunes. Se actualiza la regla en el service, en el plugin del build y en la Lambda. | Hallazgo 4: con 4 caracteres se pueden enumerar en minutos por unos 2 USD. |
+| D-V17 | **Límites de abuso.** La Lambda HTTP lleva `ReservedConcurrentExecutions` desde el parámetro `ReservedConcurrency` (por defecto 5; con 0 no se fija, para cuentas del sandbox con poca concurrencia). La ruta `POST /sdl/{code}/events` tiene su propio límite: 2 por segundo, ráfaga de 5. Un presupuesto de AWS Budgets de 10 USD al mes avisa por correo si se da el parámetro opcional `BudgetEmail`; sin él, no se crea. El README explica que el límite de la etapa aplica a cada ruta y estima el costo con abuso. | Hallazgo 3. |
+| D-V18 | **Protección de la tabla:** `DeletionPolicy: Retain`, `UpdateReplacePolicy: Retain` y recuperación a un punto en el tiempo. `sam delete` deja la tabla; el README indica borrarla a mano después de exportar. | Hallazgo 5: un cambio de parámetro o un `sam delete` antes de exportar hoy borra todas las respuestas. |
+| D-V19 | **Política de cabeceras propia** en CloudFront: las de la política administrada (HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`) más `Content-Security-Policy: default-src 'self'; connect-src 'self' <URL de la API>; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`. `'unsafe-inline'` en estilos lo exige antd 3. | Hallazgo 6; guía 9.9. |
+| D-V20 | **Exportación en una función aparte** (`ExportFunction`, 512 MB, 60 s, sin evento HTTP) que escribe el archivo en un bucket privado de exportaciones (acceso público bloqueado, SSE-S3, `DeletionPolicy: Retain`) y devuelve `{ bucket, key }`. Se descarga con `aws s3 cp`. Solo ella tiene `dynamodb:Scan` y `s3:PutObject` sobre ese bucket; la función HTTP pierde `Scan`. El README da además el respaldo `aws dynamodb scan --table-name <tabla> --output json`. Reemplaza el cuerpo de D-V09 (la idea de invocación directa sin ruta HTTP se mantiene). | Hallazgos 2 y 15: la respuesta síncrona se limita a 6 MB y la función HTTP tenía un permiso que no usaba. |
+| D-V21 | **Clasificación propuesta: GBM Sensitivo** (reemplaza la propuesta de V7). La tabla guarda uso y motivos de empleados identificables por su código. **Fin declarado:** los datos sirven para evaluar el prototipo (ASM-01 y ASM-02), no el desempeño de las personas; no se comparten con sus líderes por persona. | Hallazgo 8; guía 9.11 («ante la duda, el más alto»). Sigue abierta en Q-V01. |
+| D-V22 | **TLS con el certificado por defecto de CloudFront:** sin un dominio propio no se puede fijar TLS 1.2 como mínimo en CloudFront; el tráfico es siempre HTTPS y los navegadores actuales no negocian TLS 1.0 ni 1.1. Se declara como desviación del prototipo. La API usa el TLS de API Gateway. Reemplaza «TLS 1.2 como mínimo» de V3.6 para CloudFront. | Reporte de construcción y auditoría. Evita pedirle al dev un dominio y un certificado. |
+| D-V23 | **Endurecimiento de la entrada en la Lambda:** exige `content-type` que empiece con `application/json` en `PUT` y `POST` (si no, 400); mide el cuerpo antes de decodificar base64 (como máximo 5464 caracteres codificados); los números de los ajustes no pasan de 1,000,000,000; el motivo debe ser UTF-8 bien formado (`isWellFormed`), se normaliza a NFC y se le quitan los caracteres de control y de dirección (U+0000 a U+001F salvo salto de línea, U+007F, U+202A a U+202E y U+2066 a U+2069) antes de medir su largo. Cada línea de log lleva `level`. | Hallazgos 9, 10, 11 y 14. El código del SDL se conserva en los logs (V3.6): es un seudónimo, no una sesión; se declara. |
+| D-V24 | **Portal:** `validateDataset` exige que los ids de clientes y propuestas cumplan `/^[A-Za-z0-9_-]{1,40}$/`; las rutas del backend se arman con `encodeURIComponent`; al aplicar lo guardado (`applyStoredAnswers`) se descartan ids que no están en el conjunto, valores fuera de lista y ajustes que no pasan `validateAssumptions`. | Hallazgos 12 y 13. `validateAssumptions` solo se usa; no cambia. |
+| D-V25 | **Paquete y repositorio:** `CodeUri` apunta a `prototipo/backend/src/` (sin pruebas). `.gitignore` agrega `deploy/samconfig.toml`, `deploy/.aws-sam/`, `backend/src/allowed-ids.json`, `salida*.json` y `radar-mp-export-*`. | Hallazgos 7 y 16. |
+| D-V26 | **Subtítulo de Resumen con backend:** «Señales de ASM-01 a partir de sus clasificaciones. Sus respuestas se guardan solas.». Sin backend, el texto de la versión 4. | Con backend no hay nada que exportar (D-V11). |
+
+#### V9.2 Criterios de aceptación nuevos o que cambian
+
+- **CA-V12 (5.1)** Además de lo de V3.4: 404 con un `recId` o `clientId` que no pertenece al código; 400 sin `content-type` JSON, con `occurredAt` o `searchedAt` a más de 24 horas, con un número mayor que 1,000,000,000 o con un motivo mal formado; el motivo se guarda normalizado y sin caracteres de control ni de dirección.
+- **CA-V14 (5.1)** La exportación la hace `ExportFunction`: escribe el CSV o el JSON en el bucket de exportaciones y devuelve `{ bucket, key }`; la función HTTP no exporta ni tiene `Scan`.
+- **CA-V15 (5.1)** La plantilla cumple D-V14 a D-V20, D-V22 y D-V25: sin parámetro `SdlCodes`; `ReservedConcurrency` y `BudgetEmail` con sus condiciones; límite propio de la ruta de eventos; tabla con `Retain` y recuperación a un punto en el tiempo; política de cabeceras propia con la CSP; bucket de exportaciones privado; `CodeUri` en `src/`. El README cubre los pasos nuevos: generar los códigos, `build-allowed-ids.mjs` antes de `sam build`, descargar la exportación, el respaldo con `scan` y borrar la tabla a mano.
+- **CA-V20** Con 5000 eventos de un código, el siguiente `POST /events` responde 429 sin guardar; otro código no se ve afectado.
+- **CA-V21** `build-allowed-ids.mjs` produce el archivo de D-V14 a partir de los conjuntos; falla si un conjunto no pasa `checkFictitiousDatasets`. La Lambda no arranca sin el archivo.
+- **CA-V22** `validateDataset` rechaza ids con otro formato; el portal codifica los ids en las rutas; `applyStoredAnswers` descarta lo que no corresponde al conjunto.
+- **CA-V23** Con backend, el subtítulo de Resumen es el de D-V26.
+
+#### V9.3 Pendientes que no cambian aquí
+
+- **Franja de datos ficticios:** usa menta y azul oscuro porque la paleta de la guía no tiene un color de advertencia. Si se quiere más visible, se decide aparte.
+- **La tabla de «Propuestas y costo» no cabe a 1024 px** (la columna «Tu evaluación» queda cortada). Viene de la versión 4 y es de la pestaña compartida con la sesión de calculadora; se anota para las dos sesiones.
+- **Para la sesión de calculadora:** la Lambda limita los supuestos a 1,000,000,000 y `validateAssumptions` no; el panel puede aceptar un valor que el backend rechaza con el error de guardado. Si se quiere el mismo tope en pantalla, es un cambio de la sección 9.
+
+### V10. Revisión 5.2: correcciones de la segunda auditoría
+
+Origen: segunda pasada del subagente `proto-auditor` sobre la 5.1 construida (2026-11-27). Prevalece sobre V1 a V9.
+
+#### V10.1 Decisiones
+
+| ID | Decisión | Por qué |
+|---|---|---|
+| D-V27 | **Runtime `nodejs22.x`** en las dos funciones (reemplaza Node 20 de D-V04). El código no cambia: `isWellFormed` y el AWS SDK v3 del runtime siguen disponibles. El README pide confirmar en la página de runtimes de AWS que sigue con soporte el día del despliegue. | Node 20 llegó al fin de vida el 30 de abril de 2026; AWS deja de permitir crear y actualizar funciones con runtimes retirados. Guía 9.10. |
+| D-V28 | **Eventos sin pérdida silenciosa.** La ruta `POST /sdl/{code}/events` sube a 5 por segundo con ráfaga de 20 (reemplaza 2 y 5 de D-V17; el costo lo siguen acotando el tope por código y la concurrencia reservada). El portal reintenta una sola vez un evento que recibe 429 o falla por red, después de 2 segundos; si vuelve a fallar, lo descarta sin avisar (D-V07). La Lambda registra los 4xx y 429 con `level: "warn"`. La HTTP API guarda logs de acceso con `requestId`, `routeKey`, `status` y hora, sin IP ni agente de usuario, con retención de 30 días. | Hallazgos B-2 y B-12: un límite de 2 y 5 se pasa con dos SDL que abren el sitio a la vez, y los 429 no se veían. |
+| D-V29 | **Borrado real de la tabla.** El README indica, después de exportar: desactivar la recuperación a un punto en el tiempo (`aws dynamodb update-continuous-backups ... PointInTimeRecoveryEnabled=false`) y luego borrar la tabla. Si se omite el primer paso, AWS guarda un respaldo 35 días: se declara como la retención máxima. | Hallazgo B-3; guía 9.8 (borrado documentado). Afecta la evidencia de Q-V03. |
+| D-V30 | **Buckets:** el de exportaciones vence sus objetos a los 120 días (regla de ciclo de vida, igual que el TTL de la tabla). Los dos buckets niegan cualquier acceso sin TLS (`aws:SecureTransport` igual a `false`). | Hallazgo B-4; guía 9.8 y 9.9. |
+| D-V31 | **Códigos de prueba fuera del despliegue real.** `build-allowed-ids.mjs --release` falla, nombrando el archivo, si encuentra `T4K2Q8M1ZP.json` o `T9Q7W3R5XN.json`. El README usa `--release` en el despliegue para los SDL e indica mover esos dos archivos fuera de `datasets/sdl/` (no borrarlos) antes de construir el sitio. | Hallazgo B-5: los códigos de prueba son públicos en el repositorio. |
+| D-V32 | **CSP con la URL exacta de la API** por medio de una etiqueta `<meta http-equiv="Content-Security-Policy" content="connect-src 'self' <origen de VITE_RADAR_API_URL>">` que el plugin del build agrega a `index.html` cuando la variable existe. El build falla si la variable no es una URL `https://` válida. La cabecera de CloudFront conserva el comodín regional (por la dependencia circular de la plantilla), `frame-ancestors 'none'` y agrega `form-action 'none'`. El navegador aplica las dos políticas: queda la URL exacta. Servir la API bajo el mismo dominio queda para el MVP. | Desviación de D-V19 informada en la construcción; hallazgos C y B-15. |
+| D-V33 | **El portal guarda solo campos conocidos de lo que lee del backend:** `{ classification, reason }` y `{ rating, reason }`, con `reason` solo si es texto de 300 caracteres o menos; si no, `null`. | Hallazgo B-8. |
+| D-V34 | **Ids de los eventos contra la lista blanca:** `recommendationId` y `clientId` de un evento deben pertenecer al código; si no, 404 «El recurso no existe.», como en las rutas (D-V14). | Hallazgo B-9. |
+| D-V35 | **Limpieza del motivo igual en los dos lados.** La Lambda y el service quitan todo carácter de las categorías Unicode de control y formato (`/[\p{Cc}\p{Cf}\u2028\u2029]/gu`) salvo el salto de línea, normalizan a NFC y recortan antes de medir. Reemplaza la lista de D-V23. Así, un motivo que pasa en pantalla pasa en el backend. | Hallazgo B-10. En el service se aplica a los motivos de clasificación y de calificación del costo; no cambia ninguna regla de costo. |
+| D-V36 | **La hora de la búsqueda la pone el servidor.** `PUT /sdl/{code}/searches/{clientId}` acepta un cuerpo vacío (`{}`), ignora cualquier `searchedAt` del cliente, guarda la hora de la Lambda y la devuelve; el portal muestra la que devuelve el backend. Sin backend, como hoy. | Hallazgo B-11: un equipo con la hora desfasada veía fallar la búsqueda. |
+| D-V37 | **Exportaciones fuera del repositorio.** El README descarga a `~/radar-mp-exports/` y el `.gitignore` de la raíz del repositorio agrega `*.csv`, `salida*.json` y `radar-mp-export-*`. | Hallazgo B-13. |
+
+#### V10.2 Criterios de aceptación nuevos o que cambian
+
+- **CA-V15 (5.2)** La plantilla cumple además D-V27 a D-V30: `nodejs22.x`, límite de eventos 5 y 20, logs de acceso con su formato y retención, vencimiento de exportaciones a 120 días y políticas que niegan acceso sin TLS en los dos buckets; la CSP de la cabecera incluye `form-action 'none'`. El README cubre D-V27, D-V29, D-V31 y D-V37.
+- **CA-V24** Un evento que recibe 429 o falla por red se reintenta una vez a los 2 segundos; si falla de nuevo, se descarta sin aviso y sin más reintentos.
+- **CA-V25** `build-allowed-ids.mjs --release` falla con los códigos de prueba presentes; sin `--release`, los acepta.
+- **CA-V26** Con `VITE_RADAR_API_URL`, el `index.html` del build lleva la etiqueta `<meta>` con el origen exacto de la API; sin la variable, no la lleva; con una URL que no es `https://`, el build falla.
+- **CA-V27** `applyStoredAnswers` descarta campos desconocidos y motivos que no son texto o pasan de 300 caracteres.
+- **CA-V28** Un evento con `recommendationId` o `clientId` ajeno al código responde 404 y no se guarda ni cuenta en el tope.
+- **CA-V29** El service y la Lambda limpian el motivo con la misma regla (D-V35); un motivo con U+200B, U+FEFF o U+2028 se guarda sin esos caracteres en los dos lados.
+- **CA-V30** La búsqueda guarda y muestra la hora del servidor aunque el cliente mande otra.

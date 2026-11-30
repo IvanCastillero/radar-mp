@@ -9,6 +9,7 @@ import {
   getRecommendations,
   saveCostAdjustment,
   saveCostRating,
+  trackEvent,
 } from "api/services/radar-mp.service.js";
 import LoadError from "components/radar-mp/LoadError.jsx";
 import AssumptionsTableModal from "components/radar-mp/cost/AssumptionsTableModal.jsx";
@@ -21,7 +22,7 @@ import PriorityTag from "components/radar-mp/recommendations/PriorityTag.jsx";
 import SearchProposalsButton from "components/radar-mp/recommendations/SearchProposalsButton.jsx";
 import { ASSUMPTION_KEYS, formatPair } from "helpers/radar-mp/calculate-cost.js";
 import {
-  ASSUMPTION_UNITS, PRIORITIES, STATUS, TAB_KEYS, TEXTS, buildSearch, formatSource, getErrorMessage,
+  ASSUMPTION_UNITS, PRIORITIES, STATUS, TAB_KEYS, TEXTS, buildSearch, formatSource, getErrorMessage, getSdlParam,
 } from "views/radar-mp/helpers.js";
 import { useLoadState } from "views/radar-mp/use-load-state.js";
 
@@ -138,6 +139,7 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
   const params = new URLSearchParams(location.search);
   const clientParam = params.get("client");
   const recParam = params.get("rec");
+  const sdl = getSdlParam(location.search);
   const [highOnly, setHighOnly] = useState(false);
   const [tableVisible, setTableVisible] = useState(false);
   // Filas de costo actualizadas en esta visita (por id); reemplazan a las de la carga.
@@ -161,6 +163,14 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
     setSavedCostRows({});
   }, [data]);
 
+  // Un evento por cliente mostrado: depende del id y no de data, para no repetirlo en cada render.
+  const shownClientId = data ? data.clientId : null;
+  useEffect(() => {
+    if (shownClientId) {
+      trackEvent("client_opened", { clientId: shownClientId });
+    }
+  }, [shownClientId]);
+
   const keepCostRow = useCallback((row) => {
     setSavedCostRows((previous) => ({ ...previous, [row.id]: row }));
     if (onCostRowSaved) {
@@ -171,8 +181,8 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
   const clientId = data ? data.clientId : null;
   const openAdjust = useCallback((id) => {
     // replace: «Atrás» no debe reabrir el panel (CA-C11).
-    history.replace({ search: buildSearch(TAB_KEYS.PROPOSALS, clientId, id) });
-  }, [history, clientId]);
+    history.replace({ search: buildSearch(TAB_KEYS.PROPOSALS, clientId, id, sdl) });
+  }, [history, clientId, sdl]);
 
   if (status === STATUS.LOADING) {
     return (
@@ -197,10 +207,10 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
   const openRow = rows.find((row) => row.id === recParam && row.estimate);
   const emptyText = highOnly && rows.length > 0 ? TEXT.emptyHigh : TEXT.empty;
 
-  const goToClient = (id) => history.push({ search: buildSearch(TAB_KEYS.PROPOSALS, id) });
+  const goToClient = (id) => history.push({ search: buildSearch(TAB_KEYS.PROPOSALS, id, undefined, sdl) });
 
   const closeAdjust = async (assumptions) => {
-    history.replace({ search: buildSearch(TAB_KEYS.PROPOSALS, data.clientId) });
+    history.replace({ search: buildSearch(TAB_KEYS.PROPOSALS, data.clientId, undefined, sdl) });
     if (sameAssumptions(assumptions, openRow.assumptions)) {
       return;
     }
