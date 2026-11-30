@@ -94,7 +94,6 @@ export const TEXTS = {
       proposal: "Propuesta",
       noAction: "Pérdida esperada si no se actúa (12 meses)",
       action: "Inversión para actuar",
-      balance: "Balance",
       evaluation: "Tu evaluación",
     },
     position: (position) => `#${position}`,
@@ -157,7 +156,7 @@ export const TEXTS = {
       "Pérdida esperada si no se actúa: lo que el cliente perdería en promedio en 12 meses si no hace nada. Es la probabilidad de la falla por lo que costaría si ocurre.",
       "Si ocurre: lo que le costaría al cliente la falla el día que pase. Sirve para hablar de riesgos poco probables pero graves.",
       "Inversión para actuar: lo que cuesta hacer la propuesta, en horas de trabajo y compras.",
-      "Balance: compara la pérdida esperada con la inversión. «Actuar cuesta más» no quiere decir que no convenga: mire también cuánto costaría si ocurre.",
+      "Pérdida esperada ÷ inversión (en «Ajustar supuestos»): cuántos USD de pérdida esperada hay por cada USD de inversión. Es un dato para analizar, no una recomendación: mire también cuánto costaría si ocurre.",
       "Escenario bajo y alto: el resultado con todos los supuestos en su valor más bajo o más alto. Un rango muy amplio indica que el supuesto necesita calibrarse.",
       "Para GBM: lo que GBM gastaría en promedio en horas extra si ocurre la falla. No entra en el balance.",
       "Todas las cifras son de ejemplo hasta que el negocio valide la tabla de supuestos.",
@@ -176,19 +175,12 @@ export const TEXTS = {
     notApplicable: "No aplica: es una mejora",
     adjustedRow: "Ajustada",
     adjust: "Ajustar supuestos",
-    balances: {
-      noActionHigher: (ratio) => (ratio ? `No actuar cuesta ≈${ratio} veces más` : "No actuar cuesta más"),
-      similar: "Parecido",
-      actionHigher: "Actuar cuesta más",
-      clientCostMissing: "Falta el costo por hora del cliente",
+    // Proporción neutra del panel (D-C30): sin palabras de veredicto. Nunca se muestra al cliente.
+    ratio: {
+      explanation: (ratio, impactAmount) => `Por cada 1 USD de inversión, la pérdida esperada es de ≈ ${ratio} USD. Si la falla ocurre, al cliente le costaría ${impactAmount}. Es un dato para analizar, no una recomendación.`,
+      clientCostMissing: "No se puede calcular: falta el costo por hora del cliente.",
+      noInvestment: "No se puede calcular: la inversión es 0.",
     },
-    balanceTooltip: (clientAmount, actionAmount, ratio, impactAmount) => [
-      `Compara la pérdida esperada para el cliente si no se actúa (${clientAmount}) con la inversión para actuar (${actionAmount})`,
-      ratio ? `: ${ratio} veces.` : ".",
-      ` Si la falla ocurre, al cliente le costaría ${impactAmount}.`,
-      " Cada valor usa el punto medio de cada supuesto. Las horas extra de GBM no entran en el balance.",
-    ].join(""),
-    balanceTooltipMissing: "Sin el costo por hora del cliente no se puede comparar. Complételo en «Ajustar supuestos».",
     // Ayuda de una línea por supuesto (D-C26), en el panel y bajo la tabla de supuestos.
     assumptionHelp: {
       probability: "Si no se actúa, qué tan probable es que en 12 meses pase lo que dice la frase de riesgo. Por ejemplo, 5 – 20 es entre 1 de cada 20 y 1 de cada 5.",
@@ -234,7 +226,7 @@ export const TEXTS = {
     },
     drawer: {
       title: "Ajustar supuestos",
-      result: { noAction: "Pérdida esperada si no se actúa (12 meses)", action: "Inversión para actuar", balance: "Balance" },
+      result: { noAction: "Pérdida esperada si no se actúa (12 meses)", action: "Inversión para actuar", ratio: "Pérdida esperada ÷ inversión" },
       columns: { assumption: "Supuesto", min: "Mínimo", max: "Máximo" },
       fields: {
         probability: "Probabilidad de que ocurra la falla en 12 meses (%)",

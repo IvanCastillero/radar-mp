@@ -522,10 +522,6 @@
   margin-left: 0;
 }
 
-.radar-mp-cost-balance:focus {
-  outline: 2px solid var(--radar-mp-blue);
-  outline-offset: 2px;
-}
 
 .radar-mp-evaluation {
   display: flex;
@@ -582,12 +578,17 @@
   margin: 0;
 }
 
-/* Revisión 5.3: el desglose necesita más ancho, y el balance no invade «Tu evaluación». */
+
+/* Revisión 5.4 (D-C29): el texto se acomoda dentro de su recuadro. */
 .radar-mp-cost-cell {
-  min-width: 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.radar-mp-cost-balance.ant-tag {
-  max-width: 150px;
-  white-space: normal;
+.radar-mp-cost-result--stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.radar-mp-cost-result--stacked dd {
+  margin: 0 0 8px;
 }

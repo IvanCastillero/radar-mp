@@ -124,8 +124,8 @@ describe("recorrido de la calculadora", () => {
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Solo prioridad alta" }));
     expect(document.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(1);
-    // En la pérdida esperada y en «Balance».
-    expect(within(tableRow("Migrar la plataforma")).getAllByText("Falta el costo por hora del cliente")).toHaveLength(2);
+    // En la pérdida esperada (la columna «Balance» salió en la 5.4).
+    expect(within(tableRow("Migrar la plataforma")).getAllByText("Falta el costo por hora del cliente")).toHaveLength(1);
 
     await chooseOption(document.querySelector(".radar-mp-toolbar"), "Cliente Gamma");
     await screen.findByText("Propuestas para Cliente Gamma");

@@ -1,6 +1,6 @@
 # Especificación del prototipo: radar-mp-lista-priorizada
 
-Versión 5.3 (2026-11-30). La 5.3 cambia los textos de la calculadora para que se entienda sola (sección 11) y prevalece sobre las secciones 9 y 10 donde las contradice. Versión 5.2 (2026-11-27). La 5.2 corrige la 5.1 con la segunda auditoría de seguridad (sección 10, V10), que prevalece sobre V1 a V9 donde las contradice. La 5.1 corrigió la 5 con la primera auditoría (V9). La 5 prepara el sitio para una semana de uso libre con 5 SDL, publicado en el sandbox de AWS con datos ficticios: su especificación es la sección 10 y prevalece sobre las secciones 1 a 9 donde las contradice. Encargo de origen: `proto/encargos/2026-11-27-plataforma-v5.md`.
+Versión 5.4 (2026-11-30). La 5.4 corrige el desborde del costo y saca el balance de la tabla (sección 12). Versión 5.3 (2026-11-30). La 5.3 cambia los textos de la calculadora para que se entienda sola (sección 11) y prevalece sobre las secciones 9 y 10 donde las contradice. Versión 5.2 (2026-11-27). La 5.2 corrige la 5.1 con la segunda auditoría de seguridad (sección 10, V10), que prevalece sobre V1 a V9 donde las contradice. La 5.1 corrigió la 5 con la primera auditoría (V9). La 5 prepara el sitio para una semana de uso libre con 5 SDL, publicado en el sandbox de AWS con datos ficticios: su especificación es la sección 10 y prevalece sobre las secciones 1 a 9 donde las contradice. Encargo de origen: `proto/encargos/2026-11-27-plataforma-v5.md`.
 
 Versión 4 (2026-11-14). Reemplaza a la versión 3 aprobada el 2026-11-12; los cambios están en la sección 8. La 2.1 retira la HU03 y la pestaña Aviso por correo. La 3 une la calculadora del costo de no actuar (feature F02) al portal en un solo prototipo: su especificación es la sección 9. La 4 une las pestañas Propuestas y Costo de no actuar en una sola, «Propuestas y costo», y cambia cómo se muestra y se compara el costo (decisiones D-C15 a D-C22).
 
@@ -1124,3 +1124,47 @@ Sin costo por hora, la línea 1 sigue siendo «Falta el costo por hora del clien
 - **CA-C30** La tabla de supuestos tiene las columnas de la sección 11.3, «Qué cubre» con el texto de cada una de las 11 categorías y la lista «Qué significa cada columna».
 - **CA-C31** El tooltip del balance usa el texto de la sección 11.3. En r02 de Cliente Alfa dice «(≈ 1,900 USD)», «(≈ 1,500 USD)», «1.3 veces» y «al cliente le costaría ≈ 3,500 USD».
 - **CA-C32** Las pruebas de la versión 5.2 siguen en verde, salvo los textos que cambian aquí (marcados «(5.3)» en la matriz). Ninguna etiqueta dice «fuera de horario» (CA-C24); la ayuda de horas extra sí puede decirlo.
+
+## 12. Revisión 5.4: sin desborde y sin veredicto de balance
+
+Pedido de Iván Castillero (2026-11-30). La hace la sesión de la calculadora en la rama `feat/calculadora-5-4`, que parte de `feat/v5-semana-de-uso` con la 5.3 (`48e47cd`). Prevalece sobre las secciones 9 a 11 donde las contradice. No cambia el cálculo, el service, el CSV, los eventos ni el backend.
+
+### 12.1 Diagnóstico (medido el 2026-11-30)
+
+| Dónde | 1024 px | 1280 px | 1440 px | 1920 px | Causa |
+|---|---|---|---|---|---|
+| Recuadro de resultado del panel «Ajustar supuestos» | sale 129 px | sale 129 px | sale 129 px | sale 129 px | El panel mide 480 px. El nombre «Pérdida esperada si no se actúa (12 meses)» ocupa su propia columna (309 px) y la celda tiene un ancho mínimo de 220 px (5.3). |
+| Celdas de costo de la tabla | sale 52 px | sale 20 px | bien | bien | El ancho mínimo de 220 px de la celda es mayor que el ancho que antd le da a la columna. |
+
+### 12.2 Decisiones
+
+| ID | Decisión | Por qué |
+|---|---|---|
+| D-C29 | **El texto se acomoda dentro de su recuadro.** En el panel, el resultado pasa a una sola columna: cada nombre arriba y su valor debajo. La celda de costo pierde el ancho mínimo y parte las líneas largas (`overflow-wrap: anywhere`). En la tabla, cada columna tiene un ancho fijo (`COLUMN_WIDTHS` en `ProposalsTab.jsx`): Propuesta 280, Pérdida esperada 240, Inversión 200 y Tu evaluación 220. `scroll.x` es la suma, 940: si la tarjeta es más angosta, la tabla se desplaza de lado y ninguna celda se encima sobre la siguiente. | Diagnóstico de la sección 12.1. |
+| D-C30 | **El balance sale de la tabla y queda como dato interno neutro** (opción 3 elegida por Iván Castillero). Se quitan la columna «Balance» y `BalanceTag` (al scratchpad de la sesión, sin borrarlo). En el panel «Ajustar supuestos», la fila «Balance» se reemplaza por «Pérdida esperada ÷ inversión», con un número sin palabras de veredicto y una explicación. Ninguna pantalla dice «No actuar cuesta más», «Actuar cuesta más» ni «Parecido». `calculateCost` sigue calculando `balance`, y el CSV conserva `balance` y `balance_ratio` para el análisis. | La etiqueta se leía mal en los dos sentidos: parecía que a GBM le convenía que el cliente no actuara, o que el cliente no debía hacer nada. Hoy solo la ve el SDL, y nunca se mostrará al cliente. |
+| D-C31 | **Guía ajustada.** El punto 4 de «Cómo leer esta tabla» explica la proporción del panel en lugar del balance. | La guía debe coincidir con la pantalla. |
+
+### 12.3 Textos exactos
+
+- **Columnas de la tabla:** «Propuesta», «Pérdida esperada si no se actúa (12 meses)», «Inversión para actuar», «Tu evaluación».
+- **Panel, resultado** (una columna, en este orden):
+  - «Pérdida esperada si no se actúa (12 meses)» y su celda (5.3).
+  - «Inversión para actuar» y su celda (5.3).
+  - «Pérdida esperada ÷ inversión».
+- **Proporción en el panel:**
+  - **Con cociente:** el número con `formatRatio` (por ejemplo «1.3») y debajo «Por cada 1 USD de inversión, la pérdida esperada es de ≈ {N} USD. Si la falla ocurre, al cliente le costaría ≈ {C}. Es un dato para analizar, no una recomendación.»
+  - **Sin costo por hora:** «No se puede calcular: falta el costo por hora del cliente.»
+  - **Con inversión en 0:** «No se puede calcular: la inversión es 0.»
+- **Punto 4 de la guía:** «Pérdida esperada ÷ inversión (en «Ajustar supuestos»): cuántos USD de pérdida esperada hay por cada USD de inversión. Es un dato para analizar, no una recomendación: mire también cuánto costaría si ocurre.»
+
+### 12.4 Criterios de aceptación nuevos o que cambian
+
+- **CA-C33** El resultado del panel es una sola columna (`radar-mp-cost-result--stacked`): cada `dt` precede a su `dd` y ocupan todo el ancho. La celda de costo no tiene ancho mínimo y parte el texto. Ningún texto del resultado sale del recuadro en 1024, 1280, 1440 ni 1920 px (verificación en el navegador, sección 12.5).
+- **CA-C34** La tabla tiene las cuatro columnas de la sección 12.3, cada una con el ancho de `COLUMN_WIDTHS`, y `scroll.x` es igual a la suma de esos anchos. Ninguna celda de costo sale de su columna en 1024, 1280, 1440 ni 1920 px (verificación en el navegador).
+- **CA-C35** En la tabla no aparecen «Balance», «No actuar cuesta», «Actuar cuesta más» ni «Parecido», y no se monta `BalanceTag`. En el panel de r02 de Cliente Alfa se lee «Pérdida esperada ÷ inversión», «1.3» y el texto de la sección 12.3 con «≈ 1.3 USD» y «≈ 3,500 USD». En r06 de Cliente Beta se lee «No se puede calcular: falta el costo por hora del cliente.».
+- **CA-C36** El punto 4 de «Cómo leer esta tabla» es el texto de la sección 12.3.
+- **Retirados:** CA-C23 y CA-C31 (etiqueta y tooltip del balance). CA-C03, CA-C04, CA-C06 y CA-C09 dejan de exigir la columna «Balance». La función `getBalance` y los valores de la sección C4.1 no cambian.
+
+### 12.5 Verificación del desborde
+
+jsdom no calcula el tamaño real de los elementos en pantalla, así que las pruebas automáticas verifican la estructura (CA-C33 y CA-C34). La medición real se hace en el navegador, en 1024, 1280, 1440 y 1920 px, con el panel abierto en r02 de Cliente Alfa del conjunto `T4K2Q8M1ZP`: el `scrollWidth` del recuadro de resultado debe ser igual a su `clientWidth`, y el borde derecho de cada línea de una celda de costo no debe pasar el de su columna. El resultado se registra en el reporte de construcción. Una prueba automática en un navegador real necesitaría instalar Playwright, y eso queda fuera hasta que Iván lo apruebe (D-09).

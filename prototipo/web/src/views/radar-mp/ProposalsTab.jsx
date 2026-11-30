@@ -13,7 +13,6 @@ import {
 } from "api/services/radar-mp.service.js";
 import LoadError from "components/radar-mp/LoadError.jsx";
 import AssumptionsTableModal from "components/radar-mp/cost/AssumptionsTableModal.jsx";
-import BalanceTag from "components/radar-mp/cost/BalanceTag.jsx";
 import CostAssumptionsDrawer from "components/radar-mp/cost/CostAssumptionsDrawer.jsx";
 import CostCell from "components/radar-mp/cost/CostCell.jsx";
 import CostRatingSelect from "components/radar-mp/cost/CostRatingSelect.jsx";
@@ -104,21 +103,40 @@ function renderEvaluation(row, { onClassificationSaved, onRatingSaved }) {
   );
 }
 
+/**
+ * Ancho fijo de cada columna, en px (D-C29). La tabla se desplaza de lado cuando la tarjeta es
+ * más angosta que la suma, en lugar de encimar el texto de una celda sobre la siguiente.
+ */
+export const COLUMN_WIDTHS = { proposal: 280, noAction: 240, action: 200, evaluation: 220 };
+const TABLE_SCROLL_X = Object.values(COLUMN_WIDTHS).reduce((sum, width) => sum + width, 0);
+
+// Sin columna «Balance» desde la 5.4 (D-C30): la proporción queda solo en el panel de ajuste.
 function buildColumns(handlers) {
   return [
-    { title: TEXT.columns.proposal, key: "proposal", render: (_, row) => renderProposal(row) },
-    { title: TEXT.columns.noAction, key: "noAction", render: (_, row) => renderNoAction(row, handlers.onAdjust) },
+    {
+      title: TEXT.columns.proposal,
+      key: "proposal",
+      width: COLUMN_WIDTHS.proposal,
+      render: (_, row) => renderProposal(row),
+    },
+    {
+      title: TEXT.columns.noAction,
+      key: "noAction",
+      width: COLUMN_WIDTHS.noAction,
+      render: (_, row) => renderNoAction(row, handlers.onAdjust),
+    },
     {
       title: TEXT.columns.action,
       key: "action",
+      width: COLUMN_WIDTHS.action,
       render: (_, row) => (row.estimate ? <CostCell cost={row.estimate.actionCost} /> : null),
     },
     {
-      title: TEXT.columns.balance,
-      key: "balance",
-      render: (_, row) => (row.estimate ? <BalanceTag estimate={row.estimate} /> : null),
+      title: TEXT.columns.evaluation,
+      key: "evaluation",
+      width: COLUMN_WIDTHS.evaluation,
+      render: (_, row) => renderEvaluation(row, handlers),
     },
-    { title: TEXT.columns.evaluation, key: "evaluation", render: (_, row) => renderEvaluation(row, handlers) },
   ];
 }
 
@@ -303,7 +321,7 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
         // La paginación solo reparte la lista en páginas; no la recorta.
         pagination={{ pageSize: 10, showTotal: TEXT.total }}
         // En pantallas angostas la tabla se desplaza de lado en vez de cortar «Tu evaluación».
-        scroll={{ x: 1000 }}
+        scroll={{ x: TABLE_SCROLL_X }}
         locale={{ emptyText }}
       />
       <AssumptionsTableModal

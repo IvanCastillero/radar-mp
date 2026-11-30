@@ -2,7 +2,7 @@
 
 > **Unido al portal (2026-11-12).** Este documento era de la carpeta aparte `Radar MP Calculadora`. Desde el 2026-11-12 la calculadora es la feature F02 del prototipo Radar MP: un solo sitio (`http://localhost:5173/main/radar-mp`, pestaña «Costo de no actuar»), una sola especificación (`proto/03-spec.md`, sección 9) y una sola matriz (`proto/test-matrix.md`). Los identificadores llevan una C (D-C01, CA-C01, PA-C01, Q-C01, HU-C01) y el supuesto es ASM-02, para no chocar con los del portal. Donde dice «copia», «esta carpeta» o el puerto 5174, hoy aplica el portal en el 5173.
 
-Versión 3 (2026-11-30): textos para que la calculadora se entienda sola (sección 5; contrato en la sección 11 de la spec 5.3). Versión 2 (2026-11-14): pestaña unida «Propuestas y costo», valor central, balance, unidades y horas extra de GBM (secciones 2 a 5 y 7). Versión 1 (2026-11-12). Brief de referencia: `proto/01-brief.md` (ASM-02, F01, HU-C01 a HU-C03).
+Versión 4 (2026-11-30): sin desborde y sin la columna «Balance»; la proporción pérdida ÷ inversión queda solo en el panel, como dato neutro (sección 12 de la spec 5.4). Versión 3 (2026-11-30): textos para que la calculadora se entienda sola (sección 5; contrato en la sección 11 de la spec 5.3). Versión 2 (2026-11-14): pestaña unida «Propuestas y costo», valor central, balance, unidades y horas extra de GBM (secciones 2 a 5 y 7). Versión 1 (2026-11-12). Brief de referencia: `proto/01-brief.md` (ASM-02, F01, HU-C01 a HU-C03).
 
 ## 1. Fuente del diseño
 
@@ -82,7 +82,7 @@ Estados internos de la fila:
 - Línea del cliente: «Costo por hora de caída del cliente: {mín} – {máx} USD/h» o «Falta el costo por hora del cliente: se muestra solo el costo para GBM.»
 - Paginación: «Total: {n}»
 
-**Columnas** (versión 3): «Propuesta», «Pérdida esperada si no se actúa (12 meses)», «Inversión para actuar», «Balance», «Tu evaluación»
+**Columnas** (versión 4): «Propuesta», «Pérdida esperada si no se actúa (12 meses)», «Inversión para actuar», «Tu evaluación». Anchos fijos: 280, 240, 200 y 220 px; la tabla se desplaza de lado si no caben.
 
 **Propuesta**
 - «#{posición}», prioridad y su razón, «Nueva», texto, frase de riesgo («Si no se actúa, ...») y «Fuentes: {lista}» en texto pequeño.
@@ -101,9 +101,10 @@ Estados internos de la fila:
 - Lo que cuesta hacer la propuesta: horas de trabajo por tarifa, más compras.
 - Valor: «≈ {central} USD»; debajo: «Escenario bajo: {bajo} USD · alto: {alto} USD»
 
-**Balance**
-- «No actuar cuesta ≈{N} veces más» · «Parecido» · «Actuar cuesta más» · «Falta el costo por hora del cliente»
-- Tooltip (versión 3): «Compara la pérdida esperada para el cliente si no se actúa (≈ {A}) con la inversión para actuar (≈ {B}): {N} veces. Si la falla ocurre, al cliente le costaría ≈ {C}. Cada valor usa el punto medio de cada supuesto. Las horas extra de GBM no entran en el balance.»
+**Pérdida esperada ÷ inversión** (versión 4, solo en el panel «Ajustar supuestos»; reemplaza a «Balance»)
+- Número con un decimal (por ejemplo «1.3») y debajo: «Por cada 1 USD de inversión, la pérdida esperada es de ≈ {N} USD. Si la falla ocurre, al cliente le costaría ≈ {C}. Es un dato para analizar, no una recomendación.»
+- Sin costo por hora: «No se puede calcular: falta el costo por hora del cliente.» Con inversión en 0: «No se puede calcular: la inversión es 0.»
+- Ninguna pantalla dice «No actuar cuesta más», «Actuar cuesta más» ni «Parecido». Nunca se muestra al cliente.
 
 **Cómo leer esta tabla** (versión 3): enlace junto a «Ver la tabla de supuestos» que abre la guía de 7 puntos de la sección 11.3 de la spec.
 
@@ -113,7 +114,7 @@ Estados internos de la fila:
 
 **Ajustar supuestos**
 - Título: «Ajustar supuestos»
-- Resultado (versión 3): «Pérdida esperada si no se actúa (12 meses)», «Inversión para actuar», «Balance», con el desglose y la línea de GBM, en los formatos de la fila
+- Resultado (versión 4, en una sola columna: nombre arriba y valor debajo): «Pérdida esperada si no se actúa (12 meses)», «Inversión para actuar» y «Pérdida esperada ÷ inversión», con el desglose y la línea de GBM, en los formatos de la fila
 - Columnas: «Supuesto», «Mínimo», «Máximo»
 - Campos (versión 3; cada uno con su ayuda de una línea, sección 11.3 de la spec): «Probabilidad de que ocurra la falla en 12 meses (%)», «Horas de caída (h)», «Costo por hora de caída del cliente (USD/h)», «Otros costos directos (USD)», «Horas extra de GBM (noches y fines de semana) (h)», «Tarifa de horas extra de GBM (USD/h)», «Horas para actuar (h)», «Tarifa de ejecución (USD/h)», «Equipo o licencia (USD)»
 - Ayuda de horas extra: «Horas que el equipo de GBM trabajaría fuera de horario para atender la falla si ocurre. Es un costo que absorbe GBM y afecta su margen.»

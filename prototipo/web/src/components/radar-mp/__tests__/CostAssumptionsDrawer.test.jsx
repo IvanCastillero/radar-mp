@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import React from "react";
 import { MemoryRouter, Route } from "react-router-dom";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -73,10 +75,49 @@ describe("CostAssumptionsDrawer", () => {
     expect(screen.getByText(/Horas que el equipo de GBM trabajaría fuera de horario para atender la falla/)).toBeInTheDocument();
     expect(screen.getByText(/Los ajustes valen solo para esta propuesta y solo durante la sesión/)).toBeInTheDocument();
     expect(Array.from(document.querySelectorAll(".radar-mp-cost-result dt")).map((dt) => dt.textContent))
-      .toEqual(["Pérdida esperada si no se actúa (12 meses)", "Inversión para actuar", "Balance"]);
+      .toEqual(["Pérdida esperada si no se actúa (12 meses)", "Inversión para actuar", "Pérdida esperada ÷ inversión"]);
     expect(noActionCost()).toBe(R01_NO_ACTION);
     expect(actionCost()).toBe(R01_ACTION);
-    expect(screen.getByText("Actuar cuesta más")).toBeInTheDocument();
+    expect(screen.queryByText("Actuar cuesta más")).toBeNull();
+  });
+
+  it("TC-F1-152: el resultado va en una sola columna y la celda de costo puede partirse (5.4)", async () => {
+    await renderDrawer();
+
+    const result = document.querySelector(".radar-mp-cost-result");
+    expect(result).toHaveClass("radar-mp-cost-result--stacked");
+    expect(Array.from(result.children).map((child) => child.tagName)).toEqual(["DT", "DD", "DT", "DD", "DT", "DD"]);
+
+    // jsdom no calcula tamaños: se verifica la regla de la hoja de estilos (spec, sección 12.5).
+    const css = fs.readFileSync(path.resolve(__dirname, "../../../views/radar-mp/radar-mp.css"), "utf8");
+    const stacked = css.match(/\.radar-mp-cost-result--stacked\s*\{([^}]*)\}/);
+    expect(stacked).not.toBeNull();
+    expect(stacked[1]).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    const cellRules = [...css.matchAll(/\.radar-mp-cost-cell\s*\{([^}]*)\}/g)].map((match) => match[1]);
+    const lastCell = cellRules[cellRules.length - 1];
+    expect(lastCell).toMatch(/min-width:\s*0/);
+    expect(lastCell).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
+  it("TC-F1-154: la proporción del panel es un dato neutro, sin veredicto (5.4)", async () => {
+    const r02 = await loadRow("c1", "r02");
+    const { unmount } = render(<CostAssumptionsDrawer row={r02} onClose={vi.fn()} />);
+
+    expect(screen.getByTestId("drawer-ratio")).toHaveTextContent(/^1\.3/);
+    expect(screen.getByTestId("drawer-ratio")).toHaveTextContent(
+      "Por cada 1 USD de inversión, la pérdida esperada es de ≈ 1.3 USD. Si la falla ocurre, al cliente le costaría ≈ 3,500 USD. Es un dato para analizar, no una recomendación.",
+    );
+    expect(screen.queryByText(/cuesta más|Parecido/)).toBeNull();
+    unmount();
+
+    const r06 = await loadRow("c2", "r06");
+    const second = render(<CostAssumptionsDrawer row={r06} onClose={vi.fn()} />);
+    expect(screen.getByTestId("drawer-ratio")).toHaveTextContent("No se puede calcular: falta el costo por hora del cliente.");
+    second.unmount();
+
+    const free = { ...r02, assumptions: { ...r02.assumptions, actionHours: [0, 0], equipmentCost: [0, 0] } };
+    render(<CostAssumptionsDrawer row={free} onClose={vi.fn()} />);
+    expect(screen.getByTestId("drawer-ratio")).toHaveTextContent("No se puede calcular: la inversión es 0.");
   });
 
   it("TC-F1-148: el resultado usa los nombres de columna y cada campo tiene su ayuda (5.3)", async () => {

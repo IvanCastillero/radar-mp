@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import PropTypes from "prop-types";
 import { Button, Drawer, Form, InputNumber, Tag } from "antd";
-import BalanceTag from "components/radar-mp/cost/BalanceTag.jsx";
 import CostCell from "components/radar-mp/cost/CostCell.jsx";
 import {
   ASSUMPTION_KEYS,
   calculateCost,
+  formatApproxUsd,
+  formatRatio,
   normalizeAssumptions,
   validateAssumptions,
 } from "helpers/radar-mp/calculate-cost.js";
@@ -135,6 +136,42 @@ const AssumptionsForm = Form.create({
 })(AssumptionsFormFields);
 
 /**
+ * Pérdida esperada ÷ inversión como dato neutro, sin palabras de veredicto (D-C30): el número y
+ * una explicación, o por qué no se puede calcular. Solo se ve en este panel, nunca en la tabla.
+ * @component
+ * @example
+ * <RatioNote estimate={calculateCost(assumptions)} />
+ * @param {object} props
+ * @param {object} props.estimate Resultado de calculateCost.
+ */
+function RatioNote({ estimate }) {
+  const ratioText = TEXTS.cost.ratio;
+  if (estimate.clientCostMissing) {
+    return <span className="radar-mp-cost-part">{ratioText.clientCostMissing}</span>;
+  }
+  if (estimate.balance.ratio === null) {
+    return <span className="radar-mp-cost-part">{ratioText.noInvestment}</span>;
+  }
+  const ratio = formatRatio(estimate.balance.ratio);
+  return (
+    <div className="radar-mp-cost-cell">
+      <div className="radar-mp-cost-total">{ratio}</div>
+      <div className="radar-mp-cost-part">
+        {ratioText.explanation(ratio, formatApproxUsd(estimate.failure.impact.central))}
+      </div>
+    </div>
+  );
+}
+
+RatioNote.propTypes = {
+  estimate: PropTypes.shape({
+    clientCostMissing: PropTypes.bool.isRequired,
+    balance: PropTypes.shape({ ratio: PropTypes.number }).isRequired,
+    failure: PropTypes.shape({ impact: PropTypes.shape({ central: PropTypes.number.isRequired }) }).isRequired,
+  }).isRequired,
+};
+
+/**
  * Panel lateral para ajustar los nueve supuestos de una propuesta. Recalcula en pantalla con
  * calculateCost y, al cerrar, entrega los últimos valores válidos para que la vista los guarde.
  * @component
@@ -166,15 +203,15 @@ function CostAssumptionsDrawer({ row, onClose }) {
       onClose={() => onClose(draft)}
     >
       <p className="radar-mp-subtitle">{`${row.text} · ${row.categoryLabel}`}</p>
-      <dl className="radar-mp-cost-result" aria-live="polite">
+      <dl className="radar-mp-cost-result radar-mp-cost-result--stacked" aria-live="polite">
         <dt>{TEXT.result.noAction}</dt>
         <dd data-testid="drawer-no-action-cost">
           <CostCell cost={result.clientCost} failure={result.failure} gbmCost={result.gbmCost} />
         </dd>
         <dt>{TEXT.result.action}</dt>
         <dd data-testid="drawer-action-cost"><CostCell cost={result.actionCost} /></dd>
-        <dt>{TEXT.result.balance}</dt>
-        <dd><BalanceTag estimate={result} /></dd>
+        <dt>{TEXT.result.ratio}</dt>
+        <dd data-testid="drawer-ratio"><RatioNote estimate={result} /></dd>
       </dl>
       <AssumptionsForm
         initialAssumptions={row.assumptions}
