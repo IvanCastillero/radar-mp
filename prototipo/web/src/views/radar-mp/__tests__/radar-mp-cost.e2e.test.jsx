@@ -62,7 +62,7 @@ describe("recorrido de la calculadora", () => {
 
     await waitFor(() => expect(window.location.search).toBe("?tab=propuestas&client=c1&rec=r01"));
     fireEvent.change(await screen.findByLabelText("Horas de caída (h) Máximo"), { target: { value: "6" } });
-    await waitFor(() => expect(screen.getByTestId("drawer-no-action-cost")).toHaveTextContent("entre 160 y 2,760 USD"));
+    await waitFor(() => expect(screen.getByTestId("drawer-no-action-cost")).toHaveTextContent("Escenario bajo: 160 USD · alto: 2,760 USD"));
     fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
 
     await waitFor(() => expect(window.location.search).toBe("?tab=propuestas&client=c1"));
@@ -122,15 +122,15 @@ describe("recorrido de la calculadora", () => {
     render(<App />);
     await screen.findByText("Propuestas para Cliente Beta");
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Solo prioridad alta" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Alta" }));
     expect(document.querySelectorAll(".ant-table-tbody tr.ant-table-row")).toHaveLength(1);
-    // En «Si no se actúa» y en «Balance».
-    expect(within(tableRow("Migrar la plataforma")).getAllByText("Falta el costo por hora del cliente")).toHaveLength(2);
+    // En la pérdida esperada (la columna «Balance» salió en la 5.4).
+    expect(within(tableRow("Migrar la plataforma")).getAllByText("Falta el costo por hora del cliente")).toHaveLength(1);
 
-    await chooseOption(document.querySelector(".radar-mp-toolbar"), "Cliente Gamma");
+    await chooseOption(document.querySelector(".radar-mp-filter-field--client"), "Cliente Gamma");
     await screen.findByText("Propuestas para Cliente Gamma");
-    // El filtro sigue marcado al cambiar de cliente.
-    expect(screen.getByRole("checkbox", { name: "Solo prioridad alta" })).toBeChecked();
+    // El filtro sigue puesto al cambiar de cliente (D-V40).
+    expect(screen.getByRole("radio", { name: "Alta" })).toBeChecked();
     expect(screen.getByText("Este cliente no tiene propuestas de prioridad alta.")).toBeInTheDocument();
   });
 

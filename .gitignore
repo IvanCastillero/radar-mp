@@ -33,3 +33,8 @@ prototipo/web/src/api/mocks/radar-mp/fixtures/session*.json
 # Contexto interno con nombres de colegas y estimaciones: no sale de GBM
 contexto/
 minutas/
+
+# Exportaciones del backend (D-V37): se descargan a ~/radar-mp-exports/, fuera del repositorio
+*.csv
+salida*.json
+radar-mp-export-*

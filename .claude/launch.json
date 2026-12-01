@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "prototipo/web", "run", "dev"],
       "port": 5173
+    },
+    {
+      "name": "radar-mp-web-sdl",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd prototipo/web && VITE_RADAR_DATASET=sdl npm run dev"],
+      "port": 5173
     }
   ]
 }

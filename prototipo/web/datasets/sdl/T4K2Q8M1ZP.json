@@ -1,0 +1,548 @@
+{
+  "generatedAt": "2026-11-20T15:00:00.000Z",
+  "criterion": "Criterio de prioridad (provisional): Alta, producto fuera de soporte o falla recurrente en bitácoras. Media, hallazgo del preventivo, capacidad al límite o pendiente en bitácora. Baja, mejora sugerida.",
+  "sdl": {
+    "displayName": "SDL de prueba Delta"
+  },
+  "clients": [
+    {
+      "id": "c1",
+      "name": "Cliente Delta",
+      "segment": "Value",
+      "country": "PA",
+      "lastSearchAt": "2026-11-04T13:00:00.000Z",
+      "hourlyCost": [
+        400,
+        1200
+      ]
+    },
+    {
+      "id": "c2",
+      "name": "Cliente Épsilon",
+      "segment": "Value",
+      "country": "CR",
+      "lastSearchAt": "2026-11-05T14:30:00.000Z",
+      "hourlyCost": null
+    },
+    {
+      "id": "c3",
+      "name": "Cliente Zeta",
+      "segment": "Value",
+      "country": "PA",
+      "lastSearchAt": null,
+      "hourlyCost": [
+        300,
+        900
+      ]
+    }
+  ],
+  "recommendations": [
+    {
+      "id": "r01",
+      "clientId": "c1",
+      "priority": "high",
+      "priorityReason": "Producto fuera de soporte",
+      "text": "Actualizar el firmware de las controladoras de almacenamiento a una versión con soporte vigente.",
+      "risk": "Si no se actúa, una falla de disco no tendrá corrección del fabricante y la reconstrucción será más lenta.",
+      "sources": [
+        {
+          "type": "MP",
+          "reference": "MP-D-2026-09",
+          "date": "2026-09-15"
+        },
+        {
+          "type": "MP",
+          "reference": "MP-D-2026-06",
+          "date": "2026-06-16"
+        }
+      ],
+      "isNew": true,
+      "riskCategory": "unsupported_product"
+    },
+    {
+      "id": "r02",
+      "clientId": "c1",
+      "priority": "high",
+      "priorityReason": "Recurrente en bitácoras",
+      "text": "Depurar las colas de mensajes del servidor de integración que se saturan cada mes.",
+      "risk": "Si no se actúa, la cola volverá a llenarse y los procesos de pedidos se retrasarán como en los incidentes previos.",
+      "sources": [
+        {
+          "type": "IN",
+          "reference": "IN-000412",
+          "date": "2026-10-03"
+        },
+        {
+          "type": "IN",
+          "reference": "IN-000398",
+          "date": "2026-08-21"
+        },
+        {
+          "type": "MP",
+          "reference": "MP-D-2026-09",
+          "date": "2026-09-15"
+        }
+      ],
+      "isNew": false,
+      "riskCategory": "recurring_failure"
+    },
+    {
+      "id": "r03",
+      "clientId": "c1",
+      "priority": "medium",
+      "priorityReason": "Hallazgo del preventivo",
+      "text": "Ajustar los umbrales de temperatura de los equipos del centro de datos secundario.",
+      "risk": "Si no se actúa, las alertas térmicas llegarán tarde.",
+      "sources": [
+        {
+          "type": "MP",
+          "reference": "MP-D-2026-09",
+          "date": "2026-09-15"
+        }
+      ],
+      "isNew": true,
+      "riskCategory": "pm_finding"
+    },
+    {
+      "id": "r04",
+      "clientId": "c1",
+      "priority": "medium",
+      "priorityReason": "Pendiente en bitácora",
+      "text": "Ejecutar la prueba de conmutación del clúster de aplicaciones que quedó pendiente.",
+      "risk": "Si no se actúa, no hay evidencia de que la conmutación funcione.",
+      "sources": [
+        {
+          "type": "SR",
+          "reference": "SR-000877",
+          "date": "2026-10-10"
+        }
+      ],
+      "isNew": false,
+      "riskCategory": "open_ticket"
+    },
+    {
+      "id": "r05",
+      "clientId": "c1",
+      "priority": "low",
+      "priorityReason": "Mejora sugerida",
+      "text": "Documentar el inventario de licencias del ambiente de pruebas.",
+      "risk": "Si no se actúa, el inventario seguirá disperso en hojas de cálculo.",
+      "sources": [
+        {
+          "type": "SR",
+          "reference": "SR-000861",
+          "date": "2026-09-30"
+        }
+      ],
+      "isNew": true,
+      "riskCategory": "improvement"
+    },
+    {
+      "id": "r06",
+      "clientId": "c2",
+      "priority": "high",
+      "priorityReason": "Producto fuera de soporte",
+      "text": "Migrar el sistema de respaldos a una versión con soporte del fabricante.",
+      "risk": "Si no se actúa, los errores conocidos no tendrán corrección.",
+      "sources": [
+        {
+          "type": "MP",
+          "reference": "MP-E-2026-08",
+          "date": "2026-08-14"
+        }
+      ],
+      "isNew": true,
+      "riskCategory": "unsupported_product"
+    },
+    {
+      "id": "r07",
+      "clientId": "c2",
+      "priority": "medium",
+      "priorityReason": "Capacidad al límite",
+      "text": "Revisar la capacidad de almacenamiento del arreglo principal, que supera el 90%.",
+      "risk": "Si no se actúa, un pico de escritura podría detener las aplicaciones.",
+      "sources": [
+        {
+          "type": "MP",
+          "reference": "MP-E-2026-08",
+          "date": "2026-08-14"
+        },
+        {
+          "type": "IN",
+          "reference": "IN-000455",
+          "date": "2026-10-12"
+        }
+      ],
+      "isNew": true,
+      "riskCategory": "capacity_limit"
+    },
+    {
+      "id": "r08",
+      "clientId": "c2",
+      "priority": "low",
+      "priorityReason": "Mejora sugerida",
+      "text": "Habilitar el aviso por correo cuando falle un trabajo de respaldo nocturno.",
+      "risk": "Si no se actúa, un respaldo fallido pasará desapercibido varios días.",
+      "sources": [
+        {
+          "type": "SR",
+          "reference": "SR-000902",
+          "date": "2026-10-20"
+        }
+      ],
+      "isNew": false,
+      "riskCategory": "improvement"
+    },
+    {
+      "id": "r09",
+      "clientId": "c3",
+      "priority": "medium",
+      "priorityReason": "Pendiente en bitácora",
+      "text": "Instalar los parches de seguridad acumulados en los servidores de archivos.",
+      "risk": "Si no se actúa, el sistema queda tres versiones atrás de la recomendada.",
+      "sources": [
+        {
+          "type": "SR",
+          "reference": "SR-000915",
+          "date": "2026-10-25"
+        },
+        {
+          "type": "MP",
+          "reference": "MP-Z-2026-07",
+          "date": "2026-07-10"
+        }
+      ],
+      "isNew": true,
+      "riskCategory": "open_ticket"
+    },
+    {
+      "id": "r10",
+      "clientId": "c3",
+      "priority": "low",
+      "priorityReason": "Mejora sugerida",
+      "text": "Retirar las cuentas de acceso remoto sin uso en los últimos 60 días.",
+      "risk": "Si no se actúa, quedan accesos que nadie revisa.",
+      "sources": [
+        {
+          "type": "MP",
+          "reference": "MP-Z-2026-07",
+          "date": "2026-07-10"
+        }
+      ],
+      "isNew": false,
+      "riskCategory": "improvement"
+    }
+  ],
+  "costAssumptions": {
+    "globals": {
+      "offHoursRate": [
+        45,
+        65
+      ],
+      "actionRate": [
+        50,
+        70
+      ]
+    },
+    "categories": {
+      "unsupported_product": {
+        "label": "Producto fuera de soporte",
+        "probability": [
+          10,
+          30
+        ],
+        "downtimeHours": [
+          4,
+          12
+        ],
+        "otherCosts": [
+          0,
+          2000
+        ],
+        "offHoursHours": [
+          6,
+          16
+        ],
+        "actionHours": [
+          16,
+          40
+        ],
+        "equipmentCost": [
+          0,
+          3000
+        ]
+      },
+      "recurring_failure": {
+        "label": "Falla recurrente en bitácoras",
+        "probability": [
+          40,
+          70
+        ],
+        "downtimeHours": [
+          2,
+          6
+        ],
+        "otherCosts": [
+          0,
+          500
+        ],
+        "offHoursHours": [
+          4,
+          12
+        ],
+        "actionHours": [
+          8,
+          24
+        ],
+        "equipmentCost": [
+          0,
+          1000
+        ]
+      },
+      "data_loss": {
+        "label": "Riesgo de pérdida de datos",
+        "probability": [
+          5,
+          20
+        ],
+        "downtimeHours": [
+          8,
+          24
+        ],
+        "otherCosts": [
+          1000,
+          10000
+        ],
+        "offHoursHours": [
+          8,
+          24
+        ],
+        "actionHours": [
+          8,
+          24
+        ],
+        "equipmentCost": [
+          0,
+          2000
+        ]
+      },
+      "no_redundancy": {
+        "label": "Componente crítico sin redundancia",
+        "probability": [
+          10,
+          25
+        ],
+        "downtimeHours": [
+          4,
+          16
+        ],
+        "otherCosts": [
+          0,
+          3000
+        ],
+        "offHoursHours": [
+          6,
+          16
+        ],
+        "actionHours": [
+          8,
+          16
+        ],
+        "equipmentCost": [
+          1000,
+          5000
+        ]
+      },
+      "repeated_finding": {
+        "label": "Hallazgo repetido sin atender",
+        "probability": [
+          20,
+          40
+        ],
+        "downtimeHours": [
+          2,
+          8
+        ],
+        "otherCosts": [
+          0,
+          500
+        ],
+        "offHoursHours": [
+          4,
+          10
+        ],
+        "actionHours": [
+          4,
+          16
+        ],
+        "equipmentCost": [
+          0,
+          500
+        ]
+      },
+      "capacity_limit": {
+        "label": "Capacidad al límite",
+        "probability": [
+          30,
+          60
+        ],
+        "downtimeHours": [
+          1,
+          4
+        ],
+        "otherCosts": [
+          0,
+          500
+        ],
+        "offHoursHours": [
+          2,
+          6
+        ],
+        "actionHours": [
+          4,
+          12
+        ],
+        "equipmentCost": [
+          0,
+          2000
+        ]
+      },
+      "upcoming_expiration": {
+        "label": "Vencimiento próximo",
+        "probability": [
+          50,
+          90
+        ],
+        "downtimeHours": [
+          1,
+          8
+        ],
+        "otherCosts": [
+          0,
+          1000
+        ],
+        "offHoursHours": [
+          2,
+          8
+        ],
+        "actionHours": [
+          2,
+          6
+        ],
+        "equipmentCost": [
+          500,
+          3000
+        ]
+      },
+      "open_ticket": {
+        "label": "Pendiente abierto en bitácora",
+        "probability": [
+          10,
+          30
+        ],
+        "downtimeHours": [
+          0,
+          2
+        ],
+        "otherCosts": [
+          0,
+          0
+        ],
+        "offHoursHours": [
+          1,
+          4
+        ],
+        "actionHours": [
+          2,
+          8
+        ],
+        "equipmentCost": [
+          0,
+          0
+        ]
+      },
+      "confirmed_by_incident": {
+        "label": "Hallazgo confirmado por incidente",
+        "probability": [
+          30,
+          50
+        ],
+        "downtimeHours": [
+          2,
+          6
+        ],
+        "otherCosts": [
+          0,
+          500
+        ],
+        "offHoursHours": [
+          2,
+          8
+        ],
+        "actionHours": [
+          4,
+          12
+        ],
+        "equipmentCost": [
+          0,
+          500
+        ]
+      },
+      "pm_finding": {
+        "label": "Otro hallazgo del preventivo",
+        "probability": [
+          5,
+          20
+        ],
+        "downtimeHours": [
+          0,
+          4
+        ],
+        "otherCosts": [
+          0,
+          500
+        ],
+        "offHoursHours": [
+          1,
+          4
+        ],
+        "actionHours": [
+          2,
+          8
+        ],
+        "equipmentCost": [
+          0,
+          500
+        ]
+      },
+      "improvement": {
+        "label": "Mejora sugerida",
+        "probability": [
+          0,
+          5
+        ],
+        "downtimeHours": [
+          0,
+          1
+        ],
+        "otherCosts": [
+          0,
+          0
+        ],
+        "offHoursHours": [
+          0,
+          2
+        ],
+        "actionHours": [
+          2,
+          8
+        ],
+        "equipmentCost": [
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "fictitious": true
+}

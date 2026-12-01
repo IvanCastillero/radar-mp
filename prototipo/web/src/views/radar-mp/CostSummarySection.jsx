@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Button, Spin, Table, notification } from "antd";
-import { exportCostSummary, getCostSummary } from "api/services/radar-mp.service.js";
+import { exportCostSummary, getCostSummary, isBackendEnabled } from "api/services/radar-mp.service.js";
 import LoadError from "components/radar-mp/LoadError.jsx";
 import { STATUS, TEXTS, getErrorMessage } from "views/radar-mp/helpers.js";
 import { useLoadState } from "views/radar-mp/use-load-state.js";
@@ -92,11 +92,14 @@ function CostSummarySection() {
       ) : (
         <div className="radar-mp-state">{TEXT.empty}</div>
       )}
-      <div className="radar-mp-toolbar">
-        <Button type="primary" loading={exporting} onClick={handleExport}>
-          {TEXT.export}
-        </Button>
-      </div>
+      {/* Con backend las respuestas ya se guardaron solas: no hay exportación (D-V11). */}
+      {!isBackendEnabled() && (
+        <div className="radar-mp-toolbar">
+          <Button type="primary" loading={exporting} onClick={handleExport}>
+            {TEXT.export}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useHistory, useLocation } from "react-router-dom";
 import PropTypes from "prop-types";
-import { Button, Checkbox, Popover, Select, Spin, Table, Tag, notification } from "antd";
+import { Button, Popover, Radio, Select, Spin, Table, Tag, notification } from "antd";
 import {
   getClients,
   getCostAssumptions,
@@ -9,10 +9,10 @@ import {
   getRecommendations,
   saveCostAdjustment,
   saveCostRating,
+  trackEvent,
 } from "api/services/radar-mp.service.js";
 import LoadError from "components/radar-mp/LoadError.jsx";
 import AssumptionsTableModal from "components/radar-mp/cost/AssumptionsTableModal.jsx";
-import BalanceTag from "components/radar-mp/cost/BalanceTag.jsx";
 import CostAssumptionsDrawer from "components/radar-mp/cost/CostAssumptionsDrawer.jsx";
 import CostCell from "components/radar-mp/cost/CostCell.jsx";
 import CostRatingSelect from "components/radar-mp/cost/CostRatingSelect.jsx";
@@ -21,12 +21,14 @@ import PriorityTag from "components/radar-mp/recommendations/PriorityTag.jsx";
 import SearchProposalsButton from "components/radar-mp/recommendations/SearchProposalsButton.jsx";
 import { ASSUMPTION_KEYS, formatPair } from "helpers/radar-mp/calculate-cost.js";
 import {
-  ASSUMPTION_UNITS, PRIORITIES, STATUS, TAB_KEYS, TEXTS, buildSearch, formatSource, getErrorMessage,
+  ASSUMPTION_UNITS, PRIORITIES, STATUS, TAB_KEYS, TEXTS, buildSearch, filterAndSortRows, formatSource, getErrorMessage,
+  getSdlParam, normalizeSearchText,
 } from "views/radar-mp/helpers.js";
 import { useLoadState } from "views/radar-mp/use-load-state.js";
 
 const TEXT = TEXTS.proposals;
 const COST_TEXT = TEXTS.cost;
+const FILTER_TEXT = TEXT.filters;
 
 const priorityModifier = (priority) => (PRIORITIES[priority] ? PRIORITIES[priority].cssModifier : "neutral");
 
@@ -35,7 +37,7 @@ const samePair = (a, b) => (a === null || b === null ? a === b : a[0] === b[0] &
 const sameAssumptions = (a, b) => ASSUMPTION_KEYS.every((key) => samePair(a[key], b[key]));
 
 /**
- * Columna «Propuesta»: posición, prioridad y razón, «Nueva», texto, riesgo y fuentes (CA-08).
+ * Columna «Propuesta»: posición, prioridad y razón, «Nueva», texto, riesgo, fuentes y la fuente más reciente (CA-08, D-V42).
  * React escapa el texto: un <b> o un <script> se ve literal.
  */
 function renderProposal(row) {
@@ -53,6 +55,9 @@ function renderProposal(row) {
       </div>
       <div className={`radar-mp-risk-box radar-mp-risk-box--${priorityModifier(row.priority)}`}>{row.risk}</div>
       <div className="radar-mp-sources">{TEXT.sources(recommendation.sources.map(formatSource).join(", "))}</div>
+      {recommendation.latestSourceDate && (
+        <div className="radar-mp-sources">{TEXT.latestSource(recommendation.latestSourceDate)}</div>
+      )}
     </div>
   );
 }
@@ -67,7 +72,7 @@ function renderNoAction(row, onAdjust) {
   }
   return (
     <div>
-      <CostCell cost={row.estimate.clientCost} gbmCost={row.estimate.gbmCost} />
+      <CostCell cost={row.estimate.clientCost} failure={row.estimate.failure} gbmCost={row.estimate.gbmCost} />
       <div className="radar-mp-cost-category">{COST_TEXT.category(row.categoryLabel)}</div>
       <div className="radar-mp-cost-actions">
         <Button type="link" className="radar-mp-cost-link" onClick={() => onAdjust(row.id)}>
@@ -103,21 +108,40 @@ function renderEvaluation(row, { onClassificationSaved, onRatingSaved }) {
   );
 }
 
+/**
+ * Ancho fijo de cada columna, en px (D-C29). La tabla se desplaza de lado cuando la tarjeta es
+ * más angosta que la suma, en lugar de encimar el texto de una celda sobre la siguiente.
+ */
+export const COLUMN_WIDTHS = { proposal: 280, noAction: 240, action: 200, evaluation: 220 };
+const TABLE_SCROLL_X = Object.values(COLUMN_WIDTHS).reduce((sum, width) => sum + width, 0);
+
+// Sin columna «Balance» desde la 5.4 (D-C30): la proporción queda solo en el panel de ajuste.
 function buildColumns(handlers) {
   return [
-    { title: TEXT.columns.proposal, key: "proposal", render: (_, row) => renderProposal(row) },
-    { title: TEXT.columns.noAction, key: "noAction", render: (_, row) => renderNoAction(row, handlers.onAdjust) },
+    {
+      title: TEXT.columns.proposal,
+      key: "proposal",
+      width: COLUMN_WIDTHS.proposal,
+      render: (_, row) => renderProposal(row),
+    },
+    {
+      title: TEXT.columns.noAction,
+      key: "noAction",
+      width: COLUMN_WIDTHS.noAction,
+      render: (_, row) => renderNoAction(row, handlers.onAdjust),
+    },
     {
       title: TEXT.columns.action,
       key: "action",
+      width: COLUMN_WIDTHS.action,
       render: (_, row) => (row.estimate ? <CostCell cost={row.estimate.actionCost} /> : null),
     },
     {
-      title: TEXT.columns.balance,
-      key: "balance",
-      render: (_, row) => (row.estimate ? <BalanceTag estimate={row.estimate} /> : null),
+      title: TEXT.columns.evaluation,
+      key: "evaluation",
+      width: COLUMN_WIDTHS.evaluation,
+      render: (_, row) => renderEvaluation(row, handlers),
     },
-    { title: TEXT.columns.evaluation, key: "evaluation", render: (_, row) => renderEvaluation(row, handlers) },
   ];
 }
 
@@ -127,18 +151,20 @@ function buildColumns(handlers) {
  * El cliente viene de ?client= y el panel de ajuste abierto, de ?rec=.
  * @component
  * @example
- * <ProposalsTab onClassificationSaved={handleClassification} onCostRowSaved={handleCost} />
+ * <ProposalsTab filters={filters} onFiltersChange={handleFiltersChange} onClassificationSaved={handleClassification} onCostRowSaved={handleCost} />
  * @param {object} props
+ * @param {{ priority: string, sort: string }} props.filters Filtros vigentes; viven en `Index` (D-V40).
+ * @param {function(object): void} props.onFiltersChange Recibe solo los filtros que cambian, por ejemplo `{ sort: "newest" }`.
  * @param {function(object): void} [props.onClassificationSaved] Recibe la propuesta tras clasificarla.
  * @param {function(object): void} [props.onCostRowSaved] Recibe la fila tras guardar un ajuste o una calificación.
  */
-function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
+function ProposalsTab({ filters, onFiltersChange, onClassificationSaved, onCostRowSaved }) {
   const history = useHistory();
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const clientParam = params.get("client");
   const recParam = params.get("rec");
-  const [highOnly, setHighOnly] = useState(false);
+  const sdl = getSdlParam(location.search);
   const [tableVisible, setTableVisible] = useState(false);
   // Filas de costo actualizadas en esta visita (por id); reemplazan a las de la carga.
   const [savedCostRows, setSavedCostRows] = useState({});
@@ -161,6 +187,14 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
     setSavedCostRows({});
   }, [data]);
 
+  // Un evento por cliente mostrado: depende del id y no de data, para no repetirlo en cada render.
+  const shownClientId = data ? data.clientId : null;
+  useEffect(() => {
+    if (shownClientId) {
+      trackEvent("client_opened", { clientId: shownClientId });
+    }
+  }, [shownClientId]);
+
   const keepCostRow = useCallback((row) => {
     setSavedCostRows((previous) => ({ ...previous, [row.id]: row }));
     if (onCostRowSaved) {
@@ -171,8 +205,8 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
   const clientId = data ? data.clientId : null;
   const openAdjust = useCallback((id) => {
     // replace: «Atrás» no debe reabrir el panel (CA-C11).
-    history.replace({ search: buildSearch(TAB_KEYS.PROPOSALS, clientId, id) });
-  }, [history, clientId]);
+    history.replace({ search: buildSearch(TAB_KEYS.PROPOSALS, clientId, id, sdl) });
+  }, [history, clientId, sdl]);
 
   if (status === STATUS.LOADING) {
     return (
@@ -190,17 +224,25 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
   const rows = (data.costs ? data.costs.recommendations : [])
     .filter((row) => proposalsById.has(row.id))
     .map((row) => ({ ...(savedCostRows[row.id] || row), recommendation: proposalsById.get(row.id) }));
-  const visibleRows = highOnly ? rows.filter((row) => row.priority === "high") : rows;
+  const visibleRows = filterAndSortRows(rows, filters);
   const current = data.clients.find((client) => client.id === data.clientId);
   const clientName = current ? current.name : "";
   const hourlyCost = data.costs ? data.costs.hourlyCost : null;
   const openRow = rows.find((row) => row.id === recParam && row.estimate);
-  const emptyText = highOnly && rows.length > 0 ? TEXT.emptyHigh : TEXT.empty;
+  const emptyText = rows.length > 0 && filters.priority !== "all" ? TEXT.emptyPriority(filters.priority) : TEXT.empty;
 
-  const goToClient = (id) => history.push({ search: buildSearch(TAB_KEYS.PROPOSALS, id) });
+  const goToClient = (id) => history.push({ search: buildSearch(TAB_KEYS.PROPOSALS, id, undefined, sdl) });
+
+  // D-V43: elegir el mismo valor otra vez no cambia nada ni registra nada.
+  const changeFilter = (filter, value) => {
+    if (value !== filters[filter]) {
+      trackEvent("filter_changed", { tab: TAB_KEYS.PROPOSALS, filter, value });
+      onFiltersChange({ [filter]: value });
+    }
+  };
 
   const closeAdjust = async (assumptions) => {
-    history.replace({ search: buildSearch(TAB_KEYS.PROPOSALS, data.clientId) });
+    history.replace({ search: buildSearch(TAB_KEYS.PROPOSALS, data.clientId, undefined, sdl) });
     if (sameAssumptions(assumptions, openRow.assumptions)) {
       return;
     }
@@ -220,12 +262,15 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
     <section className="radar-mp-card">
       <h2>{TEXT.title(clientName)}</h2>
       <p className="radar-mp-subtitle">{TEXT.subtitle}</p>
-      <div className="radar-mp-toolbar">
-        <label>
-          {TEXT.clientLabel}{" "}
+      {/* radar-mp-toolbar se conserva junto a la clase de la barra: las pruebas de las versiones anteriores la usan. */}
+      <div className="radar-mp-toolbar radar-mp-filter-bar">
+        <label className="radar-mp-filter-field radar-mp-filter-field--client">
+          <span className="radar-mp-filter-label">{TEXT.clientLabel}</span>
           <Select
+            showSearch
             value={data.clientId || undefined}
             onChange={goToClient}
+            filterOption={(input, option) => normalizeSearchText(option.props.children).includes(normalizeSearchText(input))}
             dropdownClassName="radar-mp-overlay"
             style={{ minWidth: 200 }}
             aria-label={TEXT.clientLabel}
@@ -237,9 +282,28 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
             ))}
           </Select>
         </label>
-        <Checkbox checked={highOnly} onChange={(event) => setHighOnly(event.target.checked)}>
-          {COST_TEXT.highOnly}
-        </Checkbox>
+        <div className="radar-mp-filter-field radar-mp-filter-field--priority" role="group" aria-labelledby="radar-mp-priority-label">
+          <span className="radar-mp-filter-label" id="radar-mp-priority-label">{FILTER_TEXT.priorityLabel}</span>
+          <Radio.Group value={filters.priority} onChange={(event) => changeFilter("priority", event.target.value)}>
+            {Object.entries(FILTER_TEXT.priorityOptions).map(([value, label]) => (
+              <Radio.Button key={value} value={value}>{label}</Radio.Button>
+            ))}
+          </Radio.Group>
+        </div>
+        <label className="radar-mp-filter-field radar-mp-filter-field--sort">
+          <span className="radar-mp-filter-label">{FILTER_TEXT.sortLabel}</span>
+          <Select
+            value={filters.sort}
+            onChange={(value) => changeFilter("sort", value)}
+            dropdownClassName="radar-mp-overlay"
+            style={{ minWidth: 200 }}
+            aria-label={FILTER_TEXT.sortLabel}
+          >
+            {Object.entries(FILTER_TEXT.sortOptions).map(([value, label]) => (
+              <Select.Option key={value} value={value}>{label}</Select.Option>
+            ))}
+          </Select>
+        </label>
         {data.proposals && (
           <Popover
             content={<p className="radar-mp-criterion-text">{data.proposals.criterion}</p>}
@@ -263,6 +327,20 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
         <Button type="link" className="radar-mp-cost-link" onClick={() => setTableVisible(true)}>
           {COST_TEXT.viewTable}
         </Button>
+        {" · "}
+        <Popover
+          content={(
+            <ol className="radar-mp-cost-guide">
+              {COST_TEXT.howToReadPoints.map((point) => <li key={point}>{point}</li>)}
+            </ol>
+          )}
+          title={COST_TEXT.howToRead}
+          trigger="click"
+          placement="bottomLeft"
+          overlayClassName="radar-mp-overlay"
+        >
+          <Button type="link" className="radar-mp-cost-link">{COST_TEXT.howToRead}</Button>
+        </Popover>
       </p>
       {data.costs && (
         <p className={hourlyCost ? "radar-mp-subtitle" : "radar-mp-cost-warning"}>
@@ -279,7 +357,7 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
         // La paginación solo reparte la lista en páginas; no la recorta.
         pagination={{ pageSize: 10, showTotal: TEXT.total }}
         // En pantallas angostas la tabla se desplaza de lado en vez de cortar «Tu evaluación».
-        scroll={{ x: 1000 }}
+        scroll={{ x: TABLE_SCROLL_X }}
         locale={{ emptyText }}
       />
       <AssumptionsTableModal
@@ -293,6 +371,8 @@ function ProposalsTab({ onClassificationSaved, onCostRowSaved }) {
 }
 
 ProposalsTab.propTypes = {
+  filters: PropTypes.shape({ priority: PropTypes.string, sort: PropTypes.string }).isRequired,
+  onFiltersChange: PropTypes.func.isRequired,
   onClassificationSaved: PropTypes.func,
   onCostRowSaved: PropTypes.func,
 };

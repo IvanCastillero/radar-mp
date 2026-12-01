@@ -4,6 +4,6 @@
   "version": "0.1.0",
   "description": "Prototipo radar-mp-lista-priorizada. No se promueve a QA ni a producción.",
   "scripts": {
-    "test:ci": "npm --prefix web run test:ci"
+    "test:ci": "npm --prefix web run test:ci && npm --prefix backend run test:ci"
   }
 }

@@ -1,0 +1,13 @@
+{
+  "name": "radar-mp-backend",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Backend mínimo del prototipo Radar MP versión 5 (Lambda en Node 22, sin dependencias propias).",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test:ci": "node --test"
+  }
+}

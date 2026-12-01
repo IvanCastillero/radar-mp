@@ -1,0 +1,442 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  Prototipo Radar MP versión 5.2 (semana de uso con 5 SDL): sitio estático en S3 privado detrás de
+  CloudFront, API HTTP, una Lambda en Node 22, una función de exportación, una tabla de DynamoDB y un
+  bucket de exportaciones. Datos ficticios. Proto/03-spec.md, secciones V3.6, V9 y V10.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: radar-mp-proto
+    AllowedPattern: "^[a-z0-9-]{3,30}$"
+    Description: Prefijo de los nombres de los recursos (minúsculas, números y guiones).
+  SiteOrigin:
+    Type: String
+    Default: ""
+    AllowedPattern: "^(|https://[A-Za-z0-9.-]+(:[0-9]+)?)$"
+    Description: >-
+      Opcional. Origen del sitio para CORS (https://dominio, sin barra final). Si queda vacío se usa
+      el dominio de CloudFront de esta misma plantilla.
+  ReservedConcurrency:
+    Type: Number
+    Default: 5
+    MinValue: 0
+    Description: >-
+      Ejecuciones simultáneas reservadas para la Lambda HTTP (D-V17). Con 0 no se fija, para cuentas
+      del sandbox con poca concurrencia disponible.
+  BudgetEmail:
+    Type: String
+    Default: ""
+    AllowedPattern: "^(|[^@ ]+@[^@ ]+\\.[^@ ]+)$"
+    Description: Opcional. Correo que recibe el aviso del presupuesto de 10 USD al mes; sin él no se crea el presupuesto.
+
+Conditions:
+  HasSiteOrigin: !Not [!Equals [!Ref SiteOrigin, ""]]
+  HasReservedConcurrency: !Not [!Equals [!Ref ReservedConcurrency, 0]]
+  HasBudgetEmail: !Not [!Equals [!Ref BudgetEmail, ""]]
+
+Resources:
+  # ---------------------------------------------------------------- Sitio: S3 privado + CloudFront
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+
+  # Exportaciones (D-V20): privado, sin política de acceso público; se conserva al borrar la pila. Sus
+  # objetos vencen a los 120 días, igual que el TTL de la tabla (D-V30).
+  ExportBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LifecycleConfiguration:
+        Rules:
+          - Id: VencerExportaciones
+            Status: Enabled
+            ExpirationInDays: 120
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: LecturaSoloDesdeCloudFront
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${SiteBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}"
+          # Niega cualquier acceso que no use TLS (D-V30).
+          - Sid: DenegarSinTLS
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt SiteBucket.Arn
+              - !Sub "${SiteBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  ExportBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ExportBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          # Niega cualquier acceso que no use TLS (D-V30).
+          - Sid: DenegarSinTLS
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt ExportBucket.Arn
+              - !Sub "${ExportBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  SiteOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${ProjectName}-oac"
+        Description: Acceso de CloudFront al bucket privado del sitio.
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # Una ruta de la aplicación (/main/...) no es un archivo: se sirve index.html. No se usan páginas
+  # de error personalizadas, así un archivo inexistente (por ejemplo un código sin conjunto) da 403.
+  SiteRewriteFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub "${ProjectName}-rewrite"
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Reescribe /main/* a /index.html
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          if (request.uri.indexOf("/main/") === 0) {
+            request.uri = "/index.html";
+          }
+          return request;
+        }
+
+  # Cabeceras de seguridad (D-V19): las de la política administrada SecurityHeadersPolicy más la CSP.
+  # connect-src admite las APIs HTTP de API Gateway de esta región (https://*.execute-api.<región>...)
+  # y no la URL exacta de HttpApi: HttpApi ya depende de SiteDistribution (CORS, cuando SiteOrigin
+  # queda vacío) y SiteDistribution depende de esta política, así que referirse a HttpApi aquí
+  # crearía una dependencia circular que CloudFormation rechaza. Desviación declarada de D-V19. La URL
+  # exacta la fija una etiqueta <meta> que agrega el build del sitio (D-V32); el navegador aplica las
+  # dos políticas y queda la más estricta. form-action 'none': el sitio no envía formularios.
+  # 'unsafe-inline' en estilos lo exige Ant Design 3.
+  SiteResponseHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "${ProjectName}-security-headers"
+        Comment: Cabeceras de seguridad del sitio del prototipo.
+        SecurityHeadersConfig:
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            Override: true
+          FrameOptions:
+            FrameOption: DENY
+            Override: true
+          ContentTypeOptions:
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: true
+          ContentSecurityPolicy:
+            ContentSecurityPolicy: !Sub "default-src 'self'; connect-src 'self' https://*.execute-api.${AWS::Region}.${AWS::URLSuffix}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'"
+            Override: true
+
+  SiteDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub "${ProjectName}: sitio del prototipo Radar MP"
+        DefaultRootObject: index.html
+        HttpVersion: http2
+        PriceClass: PriceClass_100
+        Origins:
+          - Id: SiteBucketOrigin
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt SiteOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: SiteBucketOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+          Compress: true
+          # Política administrada CachingOptimized y la política de cabeceras propia de esta plantilla.
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref SiteResponseHeadersPolicy
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SiteRewriteFunction.FunctionMetadata.FunctionARN
+        # Con el certificado por defecto de CloudFront no se puede fijar MinimumProtocolVersion (queda en
+        # TLSv1). TLSv1.2_2021 exige un dominio propio con certificado de ACM: ver el README.
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+
+  # ---------------------------------------------------------------- Backend: HTTP API + Lambda + DynamoDB
+  # Retain: un `sam delete` o un cambio que reemplace la tabla no borra las respuestas (D-V18). Se borra
+  # a mano después de exportar. Con el mismo ProjectName, una tabla retenida impide crear otra igual.
+  AnswersTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub "${ProjectName}-answers"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      SSESpecification:
+        SSEEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ProjectName}-api"
+      RetentionInDays: 30
+
+  ExportLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ProjectName}-export"
+      RetentionInDays: 30
+
+  # Logs de acceso de la HTTP API (D-V28): sin IP ni agente de usuario. El prefijo vendedlogs evita
+  # el tope de tamaño de la política de recursos de CloudWatch Logs.
+  AccessLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/vendedlogs/apigateway/${ProjectName}-access"
+      RetentionInDays: 30
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - !If [HasSiteOrigin, !Ref SiteOrigin, !Sub "https://${SiteDistribution.DomainName}"]
+        AllowMethods:
+          - GET
+          - PUT
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - content-type
+        MaxAge: 600
+      AccessLogSettings:
+        DestinationArn: !GetAtt AccessLogGroup.Arn
+        Format: '{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","requestTime":"$context.requestTime"}'
+      # El límite de la etapa aplica a cada ruta por separado, no al total (D-V17).
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 20
+      RouteSettings:
+        "POST /sdl/{code}/events":
+          ThrottlingRateLimit: 5
+          ThrottlingBurstLimit: 20
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${ProjectName}-api"
+      Description: Guarda y lee respuestas y eventos por código de SDL. No exporta (ExportFunction).
+      CodeUri: ../backend/src/
+      Handler: index.handler
+      Runtime: nodejs22.x
+      MemorySize: 128
+      Timeout: 10
+      ReservedConcurrentExecutions: !If [HasReservedConcurrency, !Ref ReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref ApiLogGroup
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref AnswersTable
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+                # UpdateItem: contador condicional de eventos (D-V15).
+                - dynamodb:UpdateItem
+              Resource: !GetAtt AnswersTable.Arn
+      Events:
+        GetAnswers:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /sdl/{code}/answers
+        PutClassification:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: PUT
+            Path: /sdl/{code}/classifications/{recId}
+        PutCostRating:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: PUT
+            Path: /sdl/{code}/cost-ratings/{recId}
+        PutCostAdjustment:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: PUT
+            Path: /sdl/{code}/cost-adjustments/{recId}
+        PutSearch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: PUT
+            Path: /sdl/{code}/searches/{clientId}
+        PostEvent:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /sdl/{code}/events
+
+  # Solo esta función lee toda la tabla y escribe en el bucket de exportaciones (D-V20). Sin evento HTTP:
+  # se invoca con `aws lambda invoke`, que exige permiso de IAM.
+  ExportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${ProjectName}-export"
+      Description: Exporta la tabla a un CSV o JSON en el bucket de exportaciones y devuelve { bucket, key }.
+      CodeUri: ../backend/src/
+      Handler: export-handler.handler
+      Runtime: nodejs22.x
+      MemorySize: 512
+      Timeout: 60
+      LoggingConfig:
+        LogGroup: !Ref ExportLogGroup
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref AnswersTable
+          EXPORT_BUCKET: !Ref ExportBucket
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Scan
+              Resource: !GetAtt AnswersTable.Arn
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+              Resource: !Sub "${ExportBucket.Arn}/*"
+
+  # Presupuesto de 10 USD al mes (D-V17): avisa por correo al 80 % y al 100 %; no corta nada.
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasBudgetEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub "${ProjectName}-monthly"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: 10
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetEmail
+
+Outputs:
+  SiteUrl:
+    Description: URL del sitio (agregue /main/radar-mp?sdl=CÓDIGO).
+    Value: !Sub "https://${SiteDistribution.DomainName}"
+  ApiUrl:
+    Description: URL de la API, para VITE_RADAR_API_URL (sin barra final).
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"
+  BucketName:
+    Description: Bucket donde se sube el contenido de dist/.
+    Value: !Ref SiteBucket
+  DistributionId:
+    Description: Id de la distribución, para la invalidación de caché.
+    Value: !Ref SiteDistribution
+  FunctionName:
+    Description: Función HTTP de la API (para revisar sus logs y métricas).
+    Value: !Ref ApiFunction
+  ExportFunctionName:
+    Description: Función de exportación, para aws lambda invoke.
+    Value: !Ref ExportFunction
+  ExportBucketName:
+    Description: Bucket donde ExportFunction escribe el archivo; se descarga con aws s3 cp.
+    Value: !Ref ExportBucket

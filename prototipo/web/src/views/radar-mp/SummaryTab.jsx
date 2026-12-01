@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Button, Spin, Table, notification } from "antd";
-import { exportSessionSummary, getSessionSummary } from "api/services/radar-mp.service.js";
+import { exportSessionSummary, getSessionSummary, isBackendEnabled } from "api/services/radar-mp.service.js";
 import LoadError from "components/radar-mp/LoadError.jsx";
 import { STATUS, TEXTS, getErrorMessage } from "views/radar-mp/helpers.js";
 import { useLoadState } from "views/radar-mp/use-load-state.js";
@@ -79,13 +79,16 @@ function SummaryTab() {
   return (
     <section className="radar-mp-card">
       <h2>{TEXTS.summary.title}</h2>
-      <p className="radar-mp-subtitle">{TEXTS.summary.subtitle}</p>
+      <p className="radar-mp-subtitle">{isBackendEnabled() ? TEXTS.summary.subtitleSaved : TEXTS.summary.subtitle}</p>
       <Table rowKey="clientId" columns={COLUMNS} dataSource={data} pagination={{ pageSize: 10 }} />
       <div className="radar-mp-toolbar">
         <span className="radar-mp-subtitle">{TEXTS.summary.note}</span>
-        <Button type="primary" loading={exporting} onClick={handleExport}>
-          {TEXTS.summary.export}
-        </Button>
+        {/* Con backend las respuestas ya se guardaron solas: no hay exportación (D-V11). */}
+        {!isBackendEnabled() && (
+          <Button type="primary" loading={exporting} onClick={handleExport}>
+            {TEXTS.summary.export}
+          </Button>
+        )}
       </div>
     </section>
   );

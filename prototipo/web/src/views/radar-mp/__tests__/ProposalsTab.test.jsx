@@ -1,11 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
 import { MemoryRouter, Route } from "react-router-dom";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as service from "api/services/radar-mp.service.js";
 import { resetMockStore } from "api/mocks/radar-mp/mock-store.js";
 import demo from "api/mocks/radar-mp/fixtures/demo.json";
-import ProposalsTab from "views/radar-mp/ProposalsTab.jsx";
+import ProposalsTab, { COLUMN_WIDTHS } from "views/radar-mp/ProposalsTab.jsx";
+import { DEFAULT_FILTERS } from "views/radar-mp/helpers.js";
 import { chooseOption } from "components/radar-mp/__tests__/select-helpers.js";
 
 // El service real (con latencia 0) envuelto en espías: las filas tienen la forma real y se
@@ -20,15 +21,22 @@ vi.mock("api/services/radar-mp.service.js", async (importOriginal) => {
     getCostAssumptions: vi.fn(actual.getCostAssumptions),
     saveClassification: vi.fn(actual.saveClassification),
     saveCostRating: vi.fn(actual.saveCostRating),
+    trackEvent: vi.fn(actual.trackEvent),
   };
 });
 
 let currentSearch = "";
 
+// Index guarda los filtros; aquí un contenedor mínimo hace lo mismo.
+function Harness() {
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  return <ProposalsTab filters={filters} onFiltersChange={(changes) => setFilters((previous) => ({ ...previous, ...changes }))} />;
+}
+
 function renderTab(search = "?tab=propuestas&client=c1") {
   return render(
     <MemoryRouter initialEntries={[`/main/radar-mp${search}`]}>
-      <ProposalsTab />
+      <Harness />
       <Route
         render={({ location }) => {
           currentSearch = location.search;
@@ -132,24 +140,49 @@ describe("ProposalsTab: propuesta, búsqueda y criterio", () => {
 });
 
 describe("ProposalsTab: costo", () => {
-  it("TC-F1-69: título, costo por hora, cinco columnas y los valores de r01 y r02", async () => {
+  it("TC-F1-69: título, costo por hora, cuatro columnas y los valores de r01", async () => {
     const { container } = await renderAlfa();
 
     expect(screen.getByText("Costo por hora de caída del cliente: 400 – 1,200 USD/h")).toBeInTheDocument();
     const headers = Array.from(container.querySelectorAll(".ant-table-thead th")).map((th) => th.textContent);
-    expect(headers).toEqual(["Propuesta", "Si no se actúa", "Si se actúa", "Balance", "Tu evaluación"]);
+    expect(headers).toEqual([
+      "Propuesta", "Pérdida esperada si no se actúa (12 meses)", "Inversión para actuar", "Tu evaluación",
+    ]);
 
-    const [, noAction, action, balance] = cellsOf(rowOf(container, R01_TEXT)).map((cell) => within(cell));
+    const [, noAction, action] = cellsOf(rowOf(container, R01_TEXT)).map((cell) => within(cell));
     expect(noAction.getByText("≈ 1,500 USD")).toBeInTheDocument();
-    expect(noAction.getByText("entre 160 y 4,920 USD")).toBeInTheDocument();
-    expect(noAction.getByText("Para GBM: ≈ 120 USD en horas extra")).toBeInTheDocument();
+    // TC-F1-69 (5.3): valor, desglose, escenarios y línea de GBM, en ese orden.
+    const lines = Array.from(cellsOf(rowOf(container, R01_TEXT))[1].querySelectorAll(".radar-mp-cost-cell > div"))
+      .map((line) => line.textContent);
+    expect(lines).toEqual([
+      "≈ 1,500 USD",
+      "Probabilidad de que ocurra: ≈ 20 % · Si ocurre: ≈ 7,400 USD",
+      "Escenario bajo: 160 USD · alto: 4,920 USD",
+      "Para GBM: ≈ 120 USD esperados en horas extra",
+    ]);
     expect(noAction.getByText("Categoría: Producto fuera de soporte · provisional")).toBeInTheDocument();
     expect(noAction.getByRole("button", { name: "Ajustar supuestos" })).toBeInTheDocument();
     expect(action.getByText("≈ 3,200 USD")).toBeInTheDocument();
-    expect(action.getByText("entre 800 y 5,800 USD")).toBeInTheDocument();
-    expect(balance.getByText("Actuar cuesta más")).toHaveClass("radar-mp-tag--low");
+    expect(action.getByText("Escenario bajo: 800 USD · alto: 5,800 USD")).toBeInTheDocument();
+  });
 
-    expect(within(rowOf(container, R02_TEXT)).getByText("No actuar cuesta ≈1.3 veces más")).toHaveClass("radar-mp-tag--high");
+  it("TC-F1-153: anchos fijos por columna y scroll.x igual a la suma (5.4)", async () => {
+    const { container } = await renderAlfa();
+
+    expect(COLUMN_WIDTHS).toEqual({ proposal: 280, noAction: 240, action: 200, evaluation: 220 });
+    const widths = Array.from(container.querySelectorAll(".ant-table-body colgroup col, .ant-table-content colgroup col"))
+      .map((col) => col.style.width || col.getAttribute("width"))
+      .filter(Boolean);
+    expect(widths.slice(0, 4).map((width) => parseInt(width, 10))).toEqual([280, 240, 200, 220]);
+    const table = container.querySelector(".ant-table-body table, .ant-table-content table");
+    expect(parseInt(table.style.width, 10)).toBe(940);
+  });
+
+  it("TC-F1-154: la tabla no muestra ningún veredicto de balance (5.4)", async () => {
+    const { container } = await renderAlfa();
+
+    expect(container).not.toHaveTextContent(/Balance|No actuar cuesta|Actuar cuesta más|Parecido/);
+    expect(container.querySelector(".radar-mp-cost-balance")).toBeNull();
   });
 
   it.each([["sin cliente", "?tab=propuestas"], ["con un cliente desconocido", "?tab=propuestas&client=zzz"]])(
@@ -176,12 +209,13 @@ describe("ProposalsTab: costo", () => {
     const { container } = renderTab("?tab=propuestas&client=c2");
 
     expect(await screen.findByText("Falta el costo por hora del cliente: se muestra solo el costo para GBM.")).toBeInTheDocument();
-    const [, noAction, action, balance] = cellsOf(rowOf(container, R06_TEXT));
+    const [, noAction, action] = cellsOf(rowOf(container, R06_TEXT));
     expect(within(noAction).getByText("Falta el costo por hora del cliente")).toBeInTheDocument();
-    expect(noAction).not.toHaveTextContent("entre");
-    expect(within(noAction).getByText("Para GBM: ≈ 120 USD en horas extra")).toBeInTheDocument();
+    expect(within(noAction).getByText("Probabilidad de que ocurra: ≈ 20 %")).toBeInTheDocument();
+    expect(noAction).not.toHaveTextContent("Si ocurre");
+    expect(noAction).not.toHaveTextContent("Escenario bajo");
+    expect(within(noAction).getByText("Para GBM: ≈ 120 USD esperados en horas extra")).toBeInTheDocument();
     expect(within(noAction).getByRole("button", { name: "Ajustar supuestos" })).toBeInTheDocument();
-    expect(within(balance).getByText("Falta el costo por hora del cliente")).toHaveClass("radar-mp-tag--neutral");
     expect(within(action).getByText("≈ 3,200 USD")).toBeInTheDocument();
   });
 
@@ -210,24 +244,91 @@ describe("ProposalsTab: costo", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("TC-F1-73: el filtro de prioridad alta no llama al service", async () => {
+  it("TC-F1-73: la prioridad empieza en Todas; Alta deja 2 filas sin llamar al service y no existe el interruptor viejo", async () => {
     const { container } = await renderAlfa();
-    const checkbox = screen.getByRole("checkbox", { name: "Solo prioridad alta" });
-    expect(checkbox).not.toBeChecked();
+    const todas = screen.getByRole("radio", { name: "Todas" });
+    expect(todas).toBeChecked();
+    expect(screen.queryByText("Solo prioridad alta")).toBeNull();
     expect(tableRows(container)).toHaveLength(5);
     const calls = [service.getCostEstimates.mock.calls.length, service.getRecommendations.mock.calls.length];
 
-    fireEvent.click(checkbox);
+    fireEvent.click(screen.getByRole("radio", { name: "Alta" }));
 
     expect(tableRows(container)).toHaveLength(2);
+    expect(screen.getByText("Total: 2")).toBeInTheDocument();
     expect([service.getCostEstimates.mock.calls.length, service.getRecommendations.mock.calls.length]).toEqual(calls);
   });
 
   it("TC-F1-73: un cliente sin altas avisa con el filtro, y sin propuestas da el mensaje vacío", async () => {
     renderTab("?tab=propuestas&client=c3");
     await screen.findByText("Propuestas para Cliente Gamma");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Solo prioridad alta" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Alta" }));
     expect(screen.getByText("Este cliente no tiene propuestas de prioridad alta.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Baja" }));
+    expect(screen.queryByText("Este cliente no tiene propuestas de prioridad alta.")).toBeNull();
+    expect(screen.getByText("Total: 1")).toBeInTheDocument();
+  });
+
+  it("TC-F1-175: la barra trae Cliente, Prioridad, Orden y el criterio, en ese orden", async () => {
+    const { container } = await renderAlfa();
+
+    const bar = container.querySelector(".radar-mp-filter-bar");
+    expect(bar).toBeInTheDocument();
+    const labels = Array.from(bar.querySelectorAll(".radar-mp-filter-label")).map((label) => label.textContent);
+    expect(labels).toEqual(["Cliente", "Prioridad", "Orden"]);
+    expect(screen.getAllByRole("radio").map((radio) => radio.closest("label").textContent)).toEqual(["Todas", "Alta", "Media", "Baja"]);
+    expect(bar.lastElementChild).toContainElement(screen.getByRole("button", { name: "Ver el criterio de prioridad" }));
+    fireEvent.click(bar.querySelectorAll(".ant-select-selection")[1]);
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["Por prioridad", "Más recientes primero", "Menos recientes primero"]);
+  });
+
+  it("TC-F1-175: Más recientes primero ordena por fecha y conserva el número de prioridad", async () => {
+    const { container } = await renderAlfa();
+
+    await chooseOption(container.querySelector(".radar-mp-filter-bar .radar-mp-filter-field--sort"), "Más recientes primero");
+
+    const rows = Array.from(tableRows(container));
+    // r04 (2026-10-10) es la cuarta por prioridad; r01 y r03 empatan y siguen su orden de prioridad.
+    expect(within(rows[0]).getByText("#4")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("Fuente más reciente: 2026-10-10")).toBeInTheDocument();
+    expect(rows.map((row) => within(row).getByText(/^#\d$/).textContent)).toEqual(["#4", "#1", "#5", "#2", "#3"]);
+  });
+
+  it("TC-F1-175: la celda muestra la fuente más reciente y no la línea si ninguna fuente tiene fecha", async () => {
+    const dataset = cloneDemo();
+    dataset.recommendations.find((item) => item.id === "r05").sources.forEach((source) => { source.date = null; });
+    resetMockStore({ latencyMs: 0, scenario: "normal", dataset });
+
+    const { container } = await renderAlfa();
+
+    expect(within(rowOf(container, R01_TEXT)).getByText("Fuente más reciente: 2026-09-15")).toBeInTheDocument();
+    expect(within(rowOf(container, R05_TEXT)).queryByText(/Fuente más reciente/)).toBeNull();
+  });
+
+  it("TC-F1-175: en el selector de cliente, escribir «gamma» deja una opción", async () => {
+    const { container } = await renderAlfa();
+
+    const input = container.querySelector(".radar-mp-filter-field--client .ant-select-search__field");
+    fireEvent.click(container.querySelector(".radar-mp-filter-field--client .ant-select-selection"));
+    fireEvent.change(input, { target: { value: "gamma" } });
+
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["Cliente Gamma"]);
+  });
+
+  it("TC-F1-177: Alta registra priority high una sola vez; Más recientes primero registra sort newest", async () => {
+    const { container } = await renderAlfa();
+    service.trackEvent.mockClear();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Alta" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Alta" }));
+    await chooseOption(container.querySelector(".radar-mp-filter-field--sort"), "Más recientes primero");
+
+    expect(service.trackEvent.mock.calls).toEqual([
+      ["filter_changed", { tab: "propuestas", filter: "priority", value: "high" }],
+      ["filter_changed", { tab: "propuestas", filter: "sort", value: "newest" }],
+    ]);
   });
 
   it("TC-F1-25 y TC-F1-73: sin propuestas muestra el mensaje vacío de F01", async () => {
@@ -277,11 +378,10 @@ describe("ProposalsTab: costo", () => {
     const { container } = await renderAlfa();
 
     const row = rowOf(container, "Configurar la rotación automática");
-    const [, noAction, action, balance, evaluation] = cellsOf(row);
+    const [, noAction, action, evaluation] = cellsOf(row);
     expect(within(noAction).getByText("Sin categoría: no se puede calcular.")).toBeInTheDocument();
     expect(within(noAction).queryByRole("button", { name: "Ajustar supuestos" })).toBeNull();
     expect(action).toBeEmptyDOMElement();
-    expect(balance).toBeEmptyDOMElement();
     const selects = evaluation.querySelectorAll(".ant-select");
     expect(selects[0]).not.toHaveClass("ant-select-disabled");
     expect(selects[1]).toHaveClass("ant-select-disabled");
@@ -290,12 +390,11 @@ describe("ProposalsTab: costo", () => {
   it("TC-F1-94: una mejora dice «No aplica», no deja calificar el costo y ?rec= no abre el panel", async () => {
     const { container } = await renderAlfa("?tab=propuestas&client=c1&rec=r05");
 
-    const [, noAction, action, balance, evaluation] = cellsOf(rowOf(container, R05_TEXT));
+    const [, noAction, action, evaluation] = cellsOf(rowOf(container, R05_TEXT));
     expect(within(noAction).getByText("No aplica: es una mejora")).toBeInTheDocument();
     expect(noAction).not.toHaveTextContent("USD");
     expect(within(noAction).queryByRole("button", { name: "Ajustar supuestos" })).toBeNull();
     expect(action).toBeEmptyDOMElement();
-    expect(balance).toBeEmptyDOMElement();
     const selects = evaluation.querySelectorAll(".ant-select");
     expect(selects[0]).not.toHaveClass("ant-select-disabled");
     expect(selects[1]).toHaveClass("ant-select-disabled");
@@ -303,7 +402,7 @@ describe("ProposalsTab: costo", () => {
   });
 });
 
-describe("ProposalsTab: evaluación y balance", () => {
+describe("ProposalsTab: evaluación", () => {
   it("TC-F1-93: cada pregunta guarda con su función y no bloquea a la otra", async () => {
     let finishClassification;
     service.saveClassification.mockImplementationOnce(() => new Promise((resolve) => {
@@ -311,7 +410,7 @@ describe("ProposalsTab: evaluación y balance", () => {
     }));
     const { container } = await renderAlfa();
 
-    const evaluation = cellsOf(rowOf(container, R01_TEXT))[4];
+    const evaluation = cellsOf(rowOf(container, R01_TEXT))[3];
     const [classification, costRating] = evaluation.querySelectorAll(".radar-mp-evaluation__question");
     expect(within(classification).getByText("¿Qué harías?")).toBeInTheDocument();
     expect(within(costRating).getByText("¿El costo es creíble?")).toBeInTheDocument();
@@ -333,24 +432,6 @@ describe("ProposalsTab: evaluación y balance", () => {
     expect(costRating).toHaveTextContent("Creíble y lo usaría");
   });
 
-  it("TC-F1-95: el balance explica su cálculo con el cursor y con el foco del teclado", async () => {
-    const { container } = await renderAlfa();
-
-    const tag = within(rowOf(container, R02_TEXT)).getByText("No actuar cuesta ≈1.3 veces más");
-    expect(tag).toHaveAttribute("tabindex", "0");
-    fireEvent.mouseEnter(tag);
-    const tooltip = await screen.findByText(/Compara el costo para el cliente si no se actúa/);
-    expect(tooltip).toHaveTextContent("(≈ 1,900 USD)");
-    expect(tooltip).toHaveTextContent("(≈ 1,500 USD)");
-    expect(tooltip).toHaveTextContent("1.3 veces");
-    expect(tooltip).toHaveTextContent("punto medio");
-    expect(tooltip).toHaveTextContent("Las horas extra de GBM no entran en el balance.");
-
-    const r01Tag = within(rowOf(container, R01_TEXT)).getByText("Actuar cuesta más");
-    fireEvent.focus(r01Tag);
-    expect(await screen.findByText(/\(≈ 3,200 USD\): 0\.5 veces/)).toBeInTheDocument();
-  });
-
   it("TC-F1-96: ninguna etiqueta dice «fuera de horario» y cada monto lleva USD", async () => {
     const { container } = await renderAlfa("?tab=propuestas&client=c1&rec=r01");
     await screen.findByText("Ajustar supuestos", { selector: ".ant-drawer-title" });
@@ -369,6 +450,51 @@ describe("ProposalsTab: evaluación y balance", () => {
       .map((element) => element.textContent)
       .filter((text) => /\d/.test(text));
     expect(amounts.length).toBeGreaterThan(10);
-    amounts.forEach((text) => expect(text).toMatch(/USD( en horas extra)?$/));
+    amounts.forEach((text) => expect(text).toMatch(/(USD|USD esperados en horas extra| %)$/));
+  });
+});
+
+describe("ProposalsTab: la calculadora se entiende sola (5.3)", () => {
+  it("TC-F1-149: «Cómo leer esta tabla» abre la guía de 7 puntos sin llamar al service", async () => {
+    await renderAlfa();
+    const calls = [
+      service.getClients.mock.calls.length,
+      service.getRecommendations.mock.calls.length,
+      service.getCostEstimates.mock.calls.length,
+      service.getCostAssumptions.mock.calls.length,
+    ];
+
+    fireEvent.click(screen.getByRole("button", { name: "Cómo leer esta tabla" }));
+
+    const guide = await screen.findByText(/^Pérdida esperada si no se actúa:/);
+    const points = Array.from(guide.closest("ol").querySelectorAll("li")).map((item) => item.textContent);
+    expect(points).toHaveLength(7);
+    expect(points[0]).toMatch(/^Pérdida esperada si no se actúa: lo que el cliente perdería en promedio en 12 meses/);
+    // TC-F1-155 (5.4): el punto 4 explica la proporción del panel, no un veredicto.
+    expect(points[3]).toBe("Pérdida esperada ÷ inversión (en «Ajustar supuestos»): cuántos USD de pérdida esperada hay por cada USD de inversión. Es un dato para analizar, no una recomendación: mire también cuánto costaría si ocurre.");
+    points.forEach((point) => expect(point).not.toContain("Actuar cuesta más"));
+    expect(points[6]).toBe("Todas las cifras son de ejemplo hasta que el negocio valide la tabla de supuestos.");
+    expect([
+      service.getClients.mock.calls.length,
+      service.getRecommendations.mock.calls.length,
+      service.getCostEstimates.mock.calls.length,
+      service.getCostAssumptions.mock.calls.length,
+    ]).toEqual(calls);
+  });
+
+  it("TC-F1-151: una fila sin categoría o una mejora no muestra probabilidad ni escenario", async () => {
+    const dataset = cloneDemo();
+    const r03 = dataset.recommendations.find((item) => item.id === "r03");
+    delete r03.riskCategory;
+    r03.priorityReason = "Algo nuevo";
+    resetMockStore({ latencyMs: 0, scenario: "normal", dataset });
+
+    const { container } = await renderAlfa();
+
+    [rowOf(container, "Configurar la rotación automática"), rowOf(container, R05_TEXT)].forEach((row) => {
+      const noAction = cellsOf(row)[1];
+      expect(noAction).not.toHaveTextContent("Probabilidad de que ocurra");
+      expect(noAction).not.toHaveTextContent("Escenario bajo");
+    });
   });
 });

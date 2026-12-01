@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Button, notification } from "antd";
-import { searchProposals } from "api/services/radar-mp.service.js";
+import { searchProposals, trackEvent } from "api/services/radar-mp.service.js";
 import { TEXTS, formatSearchDate } from "views/radar-mp/helpers.js";
 
 /**
@@ -27,12 +27,14 @@ function SearchProposalsButton({ clientId, clientName, lastSearchAt }) {
   }, []);
 
   const handleSearch = async () => {
+    trackEvent("search_clicked", { clientId });
     setSearching(true);
     try {
       const result = await searchProposals(clientId);
       notification.success({
         className: "radar-mp-overlay",
         message: TEXTS.search.done(result.newCount, result.clientName || clientName),
+        description: TEXTS.search.doneDescription,
       });
       if (isMounted.current) {
         setSearchedAt(result.searchedAt);
@@ -55,6 +57,7 @@ function SearchProposalsButton({ clientId, clientName, lastSearchAt }) {
       <Button type="primary" icon="search" loading={searching} onClick={handleSearch}>
         {searching ? TEXTS.search.searching : TEXTS.search.button}
       </Button>
+      <span className="radar-mp-search__note">{TEXTS.search.simulated}</span>
     </div>
   );
 }

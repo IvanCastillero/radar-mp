@@ -114,4 +114,41 @@ describe("ClassificationSelect", () => {
 
     expect(await screen.findByText("No se pudo guardar la clasificación. Intente de nuevo.")).toBeInTheDocument();
   });
+
+  it("TC-F1-123: si el service rechaza, el modal sigue abierto con el texto escrito y un segundo Guardar que resuelve lo cierra", async () => {
+    service.saveClassification.mockRejectedValueOnce({ apiMessage: "No se pudo guardar la clasificación. Intente de nuevo." });
+    service.saveClassification.mockResolvedValueOnce({ ...RECOMMENDATION, classification: "incorrect", reason: "ya se ejecutó" });
+
+    const { container } = renderSelect();
+    await chooseOption(container, "Incorrecta");
+    typeReason("ya se ejecutó");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(await screen.findByText("No se pudo guardar la clasificación. Intente de nuevo.")).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector(".ant-modal-wrap")).toBeVisible());
+    expect(screen.getByRole("textbox")).toHaveValue("ya se ejecutó");
+    expect(container.querySelector(".ant-select-selection-selected-value")).toHaveTextContent("Sin clasificar");
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(document.querySelector(".ant-modal-wrap")).not.toBeVisible());
+    expect(service.saveClassification).toHaveBeenCalledTimes(2);
+    expect(container.querySelector(".ant-select-selection-selected-value")).toHaveTextContent("Incorrecta");
+  });
+
+  it("TC-F1-123: mientras guarda, el modal sigue abierto con Guardar en carga", async () => {
+    let resolve;
+    service.saveClassification.mockReturnValue(new Promise((res) => { resolve = res; }));
+
+    const { container } = renderSelect();
+    await chooseOption(container, "Incorrecta");
+    typeReason("ya se ejecutó");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /Guardar/ })).toHaveClass("ant-btn-loading"));
+    expect(document.querySelector(".ant-modal-wrap")).toBeVisible();
+    expect(screen.getByRole("textbox")).toHaveValue("ya se ejecutó");
+    resolve({ ...RECOMMENDATION, classification: "incorrect", reason: "ya se ejecutó" });
+    await waitFor(() => expect(document.querySelector(".ant-modal-wrap")).not.toBeVisible());
+  });
 });

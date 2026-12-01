@@ -46,8 +46,9 @@ function ReasonModal({ visible, title, confirmLoading, onCancel, onSubmit, form 
       if (errors) {
         return;
       }
+      // No se limpia el campo: si el guardado falla, el motivo escrito debe seguir ahí (CA-V19).
+      // Al cerrarse con éxito, destroyOnClose desmonta el campo y el modal reabre vacío.
       onSubmit(values.reason.trim());
-      resetFields();
     });
   };
 

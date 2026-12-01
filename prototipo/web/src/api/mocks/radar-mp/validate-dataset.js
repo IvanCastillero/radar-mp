@@ -1,4 +1,6 @@
-import { CATEGORY_ASSUMPTION_KEYS, RISK_CATEGORY_KEYS } from "helpers/radar-mp/calculate-cost.js";
+// Import relativo a propósito: vite.config.js (build/fictitious-datasets.js) carga este archivo
+// con Node, que no conoce los alias de src/.
+import { CATEGORY_ASSUMPTION_KEYS, RISK_CATEGORY_KEYS } from "../../../helpers/radar-mp/calculate-cost.js";
 
 // Validación del conjunto de datos (sección 3.2 de la especificación del v2 y de la
 // calculadora). session.json lo produce un proceso externo, así que se revisa al cargarlo.
@@ -6,6 +8,10 @@ import { CATEGORY_ASSUMPTION_KEYS, RISK_CATEGORY_KEYS } from "helpers/radar-mp/c
 const PRIORITIES = ["high", "medium", "low"];
 const SOURCE_TYPES = ["MP", "IN", "SR"];
 const RISK_PREFIX = "Si no se actúa, ";
+// D-V24: los ids viajan en las rutas del backend, así que se limita su formato.
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
+// D-V41: códigos ISO 3166-1 alfa-2. Debe coincidir con COUNTRIES de helpers.js y con la Lambda.
+const COUNTRY_CODES = ["CR", "DO", "GT", "HN", "NI", "PA", "SV"];
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Error de validación. El campo que falla va solo en `details`; nunca se muestra en pantalla. */
@@ -40,6 +46,9 @@ function requireUniqueIds(items, listPath) {
       fail(`${listPath}[${index}]`, "debe ser un objeto");
     }
     requireText(item.id, path);
+    if (!ID_PATTERN.test(item.id)) {
+      fail(path, "debe tener de 1 a 40 caracteres: letras, números, guion o guion bajo");
+    }
     if (seen.has(item.id)) {
       fail(path, "está repetido");
     }
@@ -137,14 +146,21 @@ function validateRecommendation(item, index, clientIds, categoryKeys) {
 /**
  * Valida el conjunto de datos del sitio.
  * @param {object} dataset Conjunto con la forma de la sección 3.2 de la especificación.
- * @param {{ requireCostAssumptions?: boolean }} [options] demo.json debe traer la tabla de supuestos
- *   porque es la tabla por defecto (D-C05); session.json puede omitirla.
+ * @param {{ requireCostAssumptions?: boolean, requireFictitious?: boolean }} [options] demo.json debe
+ *   traer la tabla de supuestos porque es la tabla por defecto (D-C05); session.json puede omitirla.
+ *   `requireFictitious` exige `fictitious: true` (modo sdl y build, CA-V06); en demo y session es opcional.
+ *   `requireCountry` exige `clients[].country` (modo sdl y build, D-V41); sin ella es opcional, pero si viene
+ *   debe ser un código de la lista.
  * @returns {object} El mismo conjunto, si cumple.
  * @throws {DatasetValidationError} Si incumple una regla; el detalle va en `error.details`.
  */
-export function validateDataset(dataset, { requireCostAssumptions = false } = {}) {
+export function validateDataset(dataset, { requireCostAssumptions = false, requireFictitious = false, requireCountry = false } = {}) {
   if (!isObject(dataset)) {
     fail("dataset", "debe ser un objeto");
+  }
+  // Estricto con `true`: el texto "true" o un número no cuentan como marca de dato ficticio.
+  if (requireFictitious && dataset.fictitious !== true) {
+    fail("fictitious", "debe ser true");
   }
   if (!isIsoDate(dataset.generatedAt)) {
     fail("generatedAt", "debe ser una fecha ISO 8601");
@@ -164,6 +180,10 @@ export function validateDataset(dataset, { requireCostAssumptions = false } = {}
     requireText(client.segment, `${path}.segment`);
     if (client.lastSearchAt !== null && !isIsoDate(client.lastSearchAt)) {
       fail(`${path}.lastSearchAt`, "debe ser una fecha ISO 8601 o null");
+    }
+    const hasCountry = client.country !== undefined && client.country !== null;
+    if (hasCountry ? !COUNTRY_CODES.includes(client.country) : requireCountry) {
+      fail(`${path}.country`, `debe ser un código de país: ${COUNTRY_CODES.join(", ")}`);
     }
     if (client.hourlyCost !== undefined && client.hourlyCost !== null) {
       validatePair(client.hourlyCost, `${path}.hourlyCost`);

@@ -97,7 +97,10 @@ export function getBalance(clientCentral, actionCentral) {
  * @returns {{ clientCost: ({low: number, central: number, high: number}|null),
  *   gbmCost: {low: number, central: number, high: number},
  *   actionCost: {low: number, central: number, high: number},
- *   balance: {kind: string, ratio: (number|null)}, clientCostMissing: boolean }}
+ *   balance: {kind: string, ratio: (number|null)},
+ *   failure: { probability: {low: number, central: number, high: number},
+ *     impact: ({low: number, central: number, high: number}|null) },
+ *   clientCostMissing: boolean }}
  */
 export function calculateCost(assumptions) {
   const a = assumptions;
@@ -115,11 +118,23 @@ export function calculateCost(assumptions) {
   const central = compute(midpoint);
   const high = compute((pair) => pair[1]);
   const triple = (key) => ({ low: low[key], central: central[key], high: high[key] });
+  // Desglose de la pérdida esperada (D-C24): probabilidad de la falla y lo que le costaría al
+  // cliente si ocurre. La pérdida esperada es su producto, salvo el redondeo.
+  const impactAt = (pick) => pick(a.downtimeHours) * pick(a.hourlyCost) + pick(a.otherCosts);
+  const failure = {
+    probability: { low: a.probability[0], central: midpoint(a.probability), high: a.probability[1] },
+    impact: clientCostMissing ? null : {
+      low: impactAt((pair) => pair[0]),
+      central: Math.round(impactAt(midpoint)),
+      high: impactAt((pair) => pair[1]),
+    },
+  };
   return {
     clientCost: clientCostMissing ? null : triple("client"),
     gbmCost: triple("gbm"),
     actionCost: triple("action"),
     balance: getBalance(central.client, central.action),
+    failure,
     clientCostMissing,
   };
 }
@@ -211,12 +226,22 @@ export function formatApproxUsd(amount) {
 }
 
 /**
- * Rango en palabras, para el texto pequeño bajo el valor central.
+ * Rango como escenarios, para el texto pequeño bajo el valor central (D-C25).
  * @param {{ low: number, high: number }} range
- * @returns {string} Por ejemplo "entre 160 y 4,920 USD".
+ * @returns {string} Por ejemplo "Escenario bajo: 160 USD · alto: 4,920 USD".
  */
-export function formatBetweenUsd({ low, high }) {
-  return `entre ${Math.round(low).toLocaleString("en-US")} y ${formatUsd(high)}`;
+export function formatScenarioUsd({ low, high }) {
+  return `Escenario bajo: ${formatUsd(low)} · alto: ${formatUsd(high)}`;
+}
+
+/**
+ * Probabilidad aproximada: entera si lo es; si no, con un decimal.
+ * @param {number} percent
+ * @returns {string} Por ejemplo "≈ 20 %" o "≈ 12.5 %".
+ */
+export function formatApproxPercent(percent) {
+  const text = Number.isInteger(percent) ? String(percent) : percent.toFixed(1);
+  return `≈ ${text} %`;
 }
 
 /**
