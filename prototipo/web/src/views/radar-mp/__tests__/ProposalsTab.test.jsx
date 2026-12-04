@@ -146,13 +146,13 @@ describe("ProposalsTab: costo", () => {
     expect(screen.getByText("Costo por hora de caída del cliente: 400 – 1,200 USD/h")).toBeInTheDocument();
     const headers = Array.from(container.querySelectorAll(".ant-table-thead th")).map((th) => th.textContent);
     expect(headers).toEqual([
-      "Propuesta", "Pérdida esperada si no se actúa (12 meses)", "Inversión para actuar", "Tu evaluación",
+      "Propuesta", "Producto", "Pérdida esperada si no se actúa (12 meses)", "Inversión para actuar", "Tu evaluación",
     ]);
 
-    const [, noAction, action] = cellsOf(rowOf(container, R01_TEXT)).map((cell) => within(cell));
+    const [, , noAction, action] = cellsOf(rowOf(container, R01_TEXT)).map((cell) => within(cell));
     expect(noAction.getByText("≈ 1,500 USD")).toBeInTheDocument();
     // TC-F1-69 (5.3): valor, desglose, escenarios y línea de GBM, en ese orden.
-    const lines = Array.from(cellsOf(rowOf(container, R01_TEXT))[1].querySelectorAll(".radar-mp-cost-cell > div"))
+    const lines = Array.from(cellsOf(rowOf(container, R01_TEXT))[2].querySelectorAll(".radar-mp-cost-cell > div"))
       .map((line) => line.textContent);
     expect(lines).toEqual([
       "≈ 1,500 USD",
@@ -169,19 +169,19 @@ describe("ProposalsTab: costo", () => {
   it("TC-F1-153: anchos fijos por columna y scroll.x igual a la suma (5.4)", async () => {
     const { container } = await renderAlfa();
 
-    expect(COLUMN_WIDTHS).toEqual({ proposal: 280, noAction: 240, action: 200, evaluation: 220 });
+    expect(COLUMN_WIDTHS).toEqual({ proposal: 280, product: 160, noAction: 240, action: 200, evaluation: 220 });
     const widths = Array.from(container.querySelectorAll(".ant-table-body colgroup col, .ant-table-content colgroup col"))
       .map((col) => col.style.width || col.getAttribute("width"))
       .filter(Boolean);
-    expect(widths.slice(0, 4).map((width) => parseInt(width, 10))).toEqual([280, 240, 200, 220]);
+    expect(widths.slice(0, 4).map((width) => parseInt(width, 10))).toEqual([280, 160, 240, 200]);
     const table = container.querySelector(".ant-table-body table, .ant-table-content table");
-    expect(parseInt(table.style.width, 10)).toBe(940);
+    expect(parseInt(table.style.width, 10)).toBe(1100);
   });
 
   it("TC-F1-154: la tabla no muestra ningún veredicto de balance (5.4)", async () => {
     const { container } = await renderAlfa();
 
-    expect(container).not.toHaveTextContent(/Balance|No actuar cuesta|Actuar cuesta más|Parecido/);
+    expect(container).not.toHaveTextContent(/Balance(?!ador)|No actuar cuesta|Actuar cuesta más|Parecido/);
     expect(container.querySelector(".radar-mp-cost-balance")).toBeNull();
   });
 
@@ -209,7 +209,7 @@ describe("ProposalsTab: costo", () => {
     const { container } = renderTab("?tab=propuestas&client=c2");
 
     expect(await screen.findByText("Falta el costo por hora del cliente: se muestra solo el costo para GBM.")).toBeInTheDocument();
-    const [, noAction, action] = cellsOf(rowOf(container, R06_TEXT));
+    const [, , noAction, action] = cellsOf(rowOf(container, R06_TEXT));
     expect(within(noAction).getByText("Falta el costo por hora del cliente")).toBeInTheDocument();
     expect(within(noAction).getByText("Probabilidad de que ocurra: ≈ 20 %")).toBeInTheDocument();
     expect(noAction).not.toHaveTextContent("Si ocurre");
@@ -269,16 +269,16 @@ describe("ProposalsTab: costo", () => {
     expect(screen.getByText("Total: 1")).toBeInTheDocument();
   });
 
-  it("TC-F1-175: la barra trae Cliente, Prioridad, Orden y el criterio, en ese orden", async () => {
+  it("TC-F1-175: la barra trae Cliente, Producto, Prioridad, Orden y el criterio, en ese orden", async () => {
     const { container } = await renderAlfa();
 
     const bar = container.querySelector(".radar-mp-filter-bar");
     expect(bar).toBeInTheDocument();
     const labels = Array.from(bar.querySelectorAll(".radar-mp-filter-label")).map((label) => label.textContent);
-    expect(labels).toEqual(["Cliente", "Prioridad", "Orden"]);
+    expect(labels).toEqual(["Cliente", "Producto", "Prioridad", "Orden"]);
     expect(screen.getAllByRole("radio").map((radio) => radio.closest("label").textContent)).toEqual(["Todas", "Alta", "Media", "Baja"]);
     expect(bar.lastElementChild).toContainElement(screen.getByRole("button", { name: "Ver el criterio de prioridad" }));
-    fireEvent.click(bar.querySelectorAll(".ant-select-selection")[1]);
+    fireEvent.click(bar.querySelectorAll(".ant-select-selection")[2]);
     const options = await screen.findAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual(["Por prioridad", "Más recientes primero", "Menos recientes primero"]);
   });
@@ -378,7 +378,7 @@ describe("ProposalsTab: costo", () => {
     const { container } = await renderAlfa();
 
     const row = rowOf(container, "Configurar la rotación automática");
-    const [, noAction, action, evaluation] = cellsOf(row);
+    const [, , noAction, action, evaluation] = cellsOf(row);
     expect(within(noAction).getByText("Sin categoría: no se puede calcular.")).toBeInTheDocument();
     expect(within(noAction).queryByRole("button", { name: "Ajustar supuestos" })).toBeNull();
     expect(action).toBeEmptyDOMElement();
@@ -390,7 +390,7 @@ describe("ProposalsTab: costo", () => {
   it("TC-F1-94: una mejora dice «No aplica», no deja calificar el costo y ?rec= no abre el panel", async () => {
     const { container } = await renderAlfa("?tab=propuestas&client=c1&rec=r05");
 
-    const [, noAction, action, evaluation] = cellsOf(rowOf(container, R05_TEXT));
+    const [, , noAction, action, evaluation] = cellsOf(rowOf(container, R05_TEXT));
     expect(within(noAction).getByText("No aplica: es una mejora")).toBeInTheDocument();
     expect(noAction).not.toHaveTextContent("USD");
     expect(within(noAction).queryByRole("button", { name: "Ajustar supuestos" })).toBeNull();
@@ -410,7 +410,7 @@ describe("ProposalsTab: evaluación", () => {
     }));
     const { container } = await renderAlfa();
 
-    const evaluation = cellsOf(rowOf(container, R01_TEXT))[3];
+    const evaluation = cellsOf(rowOf(container, R01_TEXT))[4];
     const [classification, costRating] = evaluation.querySelectorAll(".radar-mp-evaluation__question");
     expect(within(classification).getByText("¿Qué harías?")).toBeInTheDocument();
     expect(within(costRating).getByText("¿El costo es creíble?")).toBeInTheDocument();
@@ -492,9 +492,131 @@ describe("ProposalsTab: la calculadora se entiende sola (5.3)", () => {
     const { container } = await renderAlfa();
 
     [rowOf(container, "Configurar la rotación automática"), rowOf(container, R05_TEXT)].forEach((row) => {
-      const noAction = cellsOf(row)[1];
+      const noAction = cellsOf(row)[2];
       expect(noAction).not.toHaveTextContent("Probabilidad de que ocurra");
       expect(noAction).not.toHaveTextContent("Escenario bajo");
     });
+  });
+});
+
+// Versión 6: columna y filtro «Producto» (sección 14.4).
+const PRODUCT_MQ = "IBM MQ";
+const PRODUCT_POWER = "Servidores Power";
+
+// Cliente Alfa con dos productos y una propuesta sin producto (conjunto de la versión 5, donde es opcional).
+function loadProductDataset() {
+  const dataset = cloneDemo();
+  delete dataset.schemaVersion;
+  const byId = (id) => dataset.recommendations.find((item) => item.id === id);
+  byId("r01").product = PRODUCT_POWER;
+  byId("r02").product = PRODUCT_MQ;
+  byId("r03").product = PRODUCT_POWER;
+  byId("r04").product = PRODUCT_MQ;
+  delete byId("r05").product;
+  resetMockStore({ latencyMs: 0, scenario: "normal", dataset });
+}
+
+const productSelect = () => screen.getByLabelText("Producto").closest(".ant-select");
+const productEvents = () => service.trackEvent.mock.calls.filter(([type, data]) => type === "filter_changed" && data.filter === "product");
+
+describe("ProposalsTab: producto (v6)", () => {
+  it("TC-F1-188: la columna «Producto» va después de «Propuesta» y muestra el producto o «—»", async () => {
+    loadProductDataset();
+    const { container } = await renderAlfa();
+
+    const headers = Array.from(container.querySelectorAll(".ant-table-thead th")).map((th) => th.textContent);
+    expect(headers.slice(0, 3)).toEqual(["Propuesta", "Producto", "Pérdida esperada si no se actúa (12 meses)"]);
+    expect(cellsOf(rowOf(container, R01_TEXT))[1].textContent).toBe(PRODUCT_POWER);
+    expect(cellsOf(rowOf(container, R05_TEXT))[1].textContent).toBe("—");
+  });
+
+  it("TC-F1-188: el filtro lista los productos sin repetir y por nombre, y deja solo los de ese producto", async () => {
+    loadProductDataset();
+    const { container } = await renderAlfa();
+    const noActionBefore = cellsOf(rowOf(container, R01_TEXT))[2].textContent;
+
+    fireEvent.click(productSelect().querySelector(".ant-select-selection"));
+    const options = (await screen.findAllByRole("option")).map((option) => option.textContent);
+    expect(options).toEqual(["Todos los productos", PRODUCT_MQ, PRODUCT_POWER]);
+    fireEvent.click(screen.getAllByRole("option").find((option) => option.textContent === PRODUCT_POWER));
+
+    await waitFor(() => expect(tableRows(container)).toHaveLength(2));
+    expect(screen.getByText("Total: 2")).toBeInTheDocument();
+    expect(cellsOf(rowOf(container, R01_TEXT))[2].textContent).toBe(noActionBefore);
+  });
+
+  it("TC-F1-188: la barra tiene Cliente, Producto, Prioridad y Orden en ese orden", async () => {
+    loadProductDataset();
+    const { container } = await renderAlfa();
+
+    const labels = Array.from(container.querySelectorAll(".radar-mp-filter-bar .radar-mp-filter-label")).map((label) => label.textContent);
+    expect(labels).toEqual(["Cliente", "Producto", "Prioridad", "Orden"]);
+  });
+
+  it("TC-F1-188: «Alta» con un producto sin altas muestra el texto de filtros y «Quitar filtros» los vuelve a «all»", async () => {
+    loadProductDataset();
+    const { container } = await renderAlfa();
+
+    await chooseOption(productSelect().parentElement, PRODUCT_POWER);
+    // IBM MQ no tiene propuestas de prioridad baja.
+    await chooseOption(productSelect().parentElement, PRODUCT_MQ);
+    fireEvent.click(screen.getByRole("radio", { name: "Baja" }));
+
+    expect(await screen.findByText("Este cliente no tiene propuestas con esos filtros.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Quitar filtros" }));
+
+    await waitFor(() => expect(tableRows(container)).toHaveLength(5));
+    expect(screen.getByRole("radio", { name: "Todas" })).toBeChecked();
+    expect(productSelect().querySelector(".ant-select-selection-selected-value").textContent).toBe("Todos los productos");
+  });
+
+  it("TC-F1-188: con «Todos los productos» y una prioridad vacía queda el texto de la 5.5", async () => {
+    const dataset = cloneDemo();
+    dataset.recommendations = dataset.recommendations.filter((item) => item.id !== "r05");
+    resetMockStore({ latencyMs: 0, scenario: "normal", dataset });
+    await renderAlfa();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Baja" }));
+
+    expect(await screen.findByText("Este cliente no tiene propuestas de prioridad baja.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Quitar filtros" })).toBeNull();
+  });
+
+  it("TC-F1-188: el selector de producto busca sin importar mayúsculas ni acentos", async () => {
+    loadProductDataset();
+    await renderAlfa();
+
+    fireEvent.click(productSelect().querySelector(".ant-select-selection"));
+    fireEvent.change(productSelect().querySelector("input"), { target: { value: "SERVIDORES" } });
+
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([PRODUCT_POWER]);
+  });
+
+  it("TC-F1-189: sin ningún producto en las propuestas del cliente, el selector no se muestra", async () => {
+    const dataset = cloneDemo();
+    delete dataset.schemaVersion;
+    dataset.recommendations.forEach((item) => { delete item.product; });
+    resetMockStore({ latencyMs: 0, scenario: "normal", dataset });
+    const { container } = await renderAlfa();
+
+    expect(screen.queryByLabelText("Producto")).toBeNull();
+    expect(cellsOf(rowOf(container, R01_TEXT))[1].textContent).toBe("—");
+  });
+
+  it("TC-F1-190: el evento lleva «selected» o «all» y nunca el nombre del producto", async () => {
+    loadProductDataset();
+    await renderAlfa();
+
+    await chooseOption(productSelect().parentElement, PRODUCT_POWER);
+    await chooseOption(productSelect().parentElement, PRODUCT_MQ);
+    await chooseOption(productSelect().parentElement, "Todos los productos");
+
+    expect(productEvents().map(([, data]) => data)).toEqual([
+      { tab: "propuestas", filter: "product", value: "selected" },
+      { tab: "propuestas", filter: "product", value: "selected" },
+      { tab: "propuestas", filter: "product", value: "all" },
+    ]);
+    expect(JSON.stringify(service.trackEvent.mock.calls)).not.toContain(PRODUCT_MQ);
   });
 });

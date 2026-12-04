@@ -40,7 +40,7 @@ export const COUNTRIES = {
 };
 
 /** Valores por defecto de los filtros de las pestañas (D-V40). */
-export const DEFAULT_FILTERS = { name: "", country: "all", priority: "all", sort: "priority" };
+export const DEFAULT_FILTERS = { name: "", country: "all", priority: "all", sort: "priority", product: "all" };
 
 /** Estados de la vista raíz y de cada pestaña. */
 export const STATUS = {
@@ -101,6 +101,7 @@ export const TEXTS = {
       action: "Acción",
     },
     viewProposals: "Ver propuestas",
+    viewServices: "Estado de los servicios",
     empty: "Todavía no hay clientes con propuestas.",
     filters: {
       searchLabel: "Buscar cliente",
@@ -119,6 +120,7 @@ export const TEXTS = {
     criterionLink: "Ver el criterio de prioridad",
     columns: {
       proposal: "Propuesta",
+      product: "Producto",
       noAction: "Pérdida esperada si no se actúa (12 meses)",
       action: "Inversión para actuar",
       evaluation: "Tu evaluación",
@@ -135,12 +137,31 @@ export const TEXTS = {
     // La prioridad se dice en minúscula dentro de la frase: «alta», «media» o «baja».
     emptyPriority: (priority) => `Este cliente no tiene propuestas de prioridad ${PRIORITIES[priority].label.toLowerCase()}.`,
     latestSource: (date) => `Fuente más reciente: ${date}`,
+    noProduct: "—",
+    // Sin propuestas con un producto elegido (sección 14.4).
+    emptyFilters: "Este cliente no tiene propuestas con esos filtros.",
     filters: {
+      productLabel: "Producto",
+      allProducts: "Todos los productos",
+      clear: "Quitar filtros",
       priorityLabel: "Prioridad",
       priorityOptions: { all: "Todas", high: "Alta", medium: "Media", low: "Baja" },
       sortLabel: "Orden",
       sortOptions: { priority: "Por prioridad", newest: "Más recientes primero", oldest: "Menos recientes primero" },
     },
+  },
+  // Panel «Estado de los servicios» (sección 14.6).
+  services: {
+    title: (clientName) => `Estado de los servicios: ${clientName}`,
+    subtitle: "Versión de cada producto contratado según el informe de MP o la bitácora. "
+      + "Si la bitácora es más reciente que el MP, se muestra la de la bitácora.",
+    columns: {
+      product: "Producto",
+      version: "Versión actual",
+      updatedAt: "Última actualización",
+      source: "Fuente",
+    },
+    empty: "No hay datos de los servicios de este cliente.",
   },
   search: {
     button: "Buscar propuestas",
@@ -152,6 +173,8 @@ export const TEXTS = {
     doneDescription: "En el prototipo la búsqueda es simulada: las propuestas ya están cargadas. "
       + "En la versión final, esto analizaría los informes y bitácoras más recientes del cliente.",
     error: "No se pudo completar la búsqueda. Intente de nuevo.",
+    revealedDescription: "Salieron de los informes y bitácoras posteriores a la búsqueda anterior. "
+      + "Aparecen en la lista con la etiqueta «Nueva».",
   },
   classification: {
     saved: "Clasificación guardada.",
@@ -419,6 +442,39 @@ export function normalizeSearchText(text) {
     .trim();
 }
 
+const MONTHS = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+/**
+ * Lectura que manda en un servicio (D-V51): la de la bitácora si su fecha es posterior a la del MP o si no hay
+ * MP; si no, la del MP. Con fechas iguales manda el MP. Las fechas aaaa-mm-dd se comparan como texto.
+ * @param {{ mp: (object|null), log: (object|null) }} service Servicio del conjunto de datos.
+ * @returns {object} `{ kind: "log", ...service.log }` o `{ kind: "mp", ...service.mp }`; el servicio no cambia.
+ */
+export function pickServiceReading(service) {
+  const { mp, log } = service;
+  if (log && (!mp || log.date > mp.date)) {
+    return { kind: "log", ...log };
+  }
+  return { kind: "mp", ...mp };
+}
+
+/**
+ * Texto de la fuente de un servicio. Parsea el texto aaaa-mm-dd y no usa `Date`, para que el mes no
+ * dependa de la zona horaria.
+ * @param {{ kind: ("mp"|"log"), type?: string, reference: string, date: string }} source `source` de getServices.
+ * @returns {string} Por ejemplo «MP de septiembre de 2026 (MP-A-2026-09)» o «CR del 2026-10-20 en la bitácora (CR-10482)».
+ */
+export function formatServiceSource({ kind, type, reference, date }) {
+  if (kind === "log") {
+    return `${type} del ${date} en la bitácora (${reference})`;
+  }
+  const [year, month] = date.split("-");
+  return `MP de ${MONTHS[Number(month) - 1]} de ${year} (${reference})`;
+}
+
 /**
  * Clientes cuyo nombre incluye el texto buscado y, si se pide, que son del país elegido (D-V38, D-V44).
  * Compara con `includes`: lo que escribe la persona nunca arma una expresión regular.
@@ -437,13 +493,16 @@ export function filterClients(clients, { name, country }) {
  * Filas de la tabla de propuestas de la prioridad elegida, en el orden elegido (D-V42).
  * Por fecha, las propuestas sin fecha van al final en los dos sentidos y, con fechas iguales,
  * se conserva el orden por prioridad que traen las filas.
- * @param {Array<{ priority: string, recommendation: { latestSourceDate: (string|null) } }>} rows
- * @param {{ priority: string, sort: string }} filters `priority`: all, high, medium o low;
- *   `sort`: priority, newest u oldest.
+ * @param {Array<{ priority: string, recommendation: { latestSourceDate: (string|null), product?: (string|null) } }>} rows
+ * @param {{ priority: string, sort: string, product?: string }} filters `priority`: all, high, medium o low;
+ *   `sort`: priority, newest u oldest; `product`: nombre exacto del producto o «all» (D-V48).
  * @returns {Array<object>} Lista nueva; la de entrada no cambia.
  */
-export function filterAndSortRows(rows, { priority, sort }) {
-  const kept = priority === "all" ? [...rows] : rows.filter((row) => row.priority === priority);
+export function filterAndSortRows(rows, { priority, sort, product = "all" }) {
+  const kept = rows.filter((row) => (
+    (priority === "all" || row.priority === priority)
+    && (product === "all" || row.recommendation.product === product)
+  ));
   if (sort !== "newest" && sort !== "oldest") {
     return kept;
   }

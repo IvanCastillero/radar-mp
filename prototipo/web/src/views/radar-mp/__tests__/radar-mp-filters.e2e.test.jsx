@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../../App.jsx";
 import { chooseOption } from "components/radar-mp/__tests__/select-helpers.js";
-import { resetMockStore } from "api/mocks/radar-mp/mock-store.js";
+import { resetMockStore, trackedEvents } from "api/mocks/radar-mp/mock-store.js";
 import t4k2q8m1zp from "../../../../datasets/sdl/T4K2Q8M1ZP.json";
 
 beforeEach(() => {
@@ -77,3 +77,55 @@ describe("filtros de las pestañas (5.5)", () => {
     expect(window.location.search).not.toMatch(/epsilon|name=/);
   });
 });
+
+describe("clic en la fila y filtro de producto (v6)", () => {
+  const demoSearch = () => window.history.pushState({}, "", "/main/radar-mp");
+  const productSelect = () => screen.getByLabelText("Producto").closest(".ant-select");
+  const productText = () => productSelect().querySelector(".ant-select-selection-selected-value").textContent;
+
+  it("TC-F1-186: el nombre y la celda «Segmento» abren las propuestas del cliente y registran los eventos", async () => {
+    resetMockStore({ latencyMs: 0, scenario: "normal", datasetName: "demo" });
+    demoSearch();
+    render(<App />);
+    await screen.findByText("Cliente Beta");
+
+    fireEvent.click(screen.getByRole("link", { name: "Cliente Beta" }));
+
+    await screen.findByText("Propuestas para Cliente Beta");
+    // Como con «Ver propuestas», abrir las propuestas desde la fila registra client_opened; tab_changed es solo de las pestañas.
+    expect(trackedEvents.map((event) => event.type)).toContain("client_opened");
+    expect(window.location.search).toBe("?tab=propuestas&client=c2");
+
+    goToTab("Mis clientes");
+    await screen.findByText("Cliente Gamma");
+    const gammaRow = screen.getByText("Cliente Gamma").closest("tr");
+    fireEvent.click(gammaRow.querySelectorAll("td")[2]);
+
+    expect(await screen.findByText("Propuestas para Cliente Gamma")).toBeInTheDocument();
+  });
+
+  it("TC-F1-189: el producto elegido se conserva al ir a otra pestaña y se reinicia, sin evento, con un cliente que no lo tiene", async () => {
+    resetMockStore({ latencyMs: 0, scenario: "normal", datasetName: "demo" });
+    window.history.pushState({}, "", "/main/radar-mp?tab=propuestas&client=c1");
+    render(<App />);
+    await screen.findByText("Propuestas para Cliente Alfa");
+
+    await chooseOption(productSelect().parentElement, "Respaldos");
+    await waitFor(() => expect(bodyRows()).toHaveLength(1));
+
+    goToTab("Mis clientes");
+    await screen.findByText("Cliente Gamma");
+    goToTab("Propuestas y costo");
+    await screen.findByText("Propuestas para Cliente Alfa");
+    expect(productText()).toBe("Respaldos");
+
+    const before = trackedEvents.filter((event) => event.type === "filter_changed").length;
+    await chooseOption(document.querySelector(".radar-mp-filter-field--client"), "Cliente Beta");
+    await screen.findByText("Propuestas para Cliente Beta");
+
+    await waitFor(() => expect(productText()).toBe("Todos los productos"));
+    expect(bodyRows()).toHaveLength(3);
+    expect(trackedEvents.filter((event) => event.type === "filter_changed")).toHaveLength(before);
+  });
+});
+

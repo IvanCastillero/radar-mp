@@ -1,4 +1,5 @@
 {
+  "schemaVersion": 6,
   "generatedAt": "2026-11-12T15:00:00.000Z",
   "criterion": "Criterio de prioridad (provisional): Alta, producto fuera de soporte o falla recurrente en bitácoras. Media, hallazgo del preventivo, capacidad al límite o pendiente en bitácora. Baja, mejora sugerida.",
   "sdl": {
@@ -14,6 +15,55 @@
       "hourlyCost": [
         400,
         1200
+      ],
+      "services": [
+        {
+          "product": "Servidores Power",
+          "mp": {
+            "version": "AIX 7.2 TL5",
+            "date": "2026-09-15",
+            "reference": "MP-A-2026-09"
+          },
+          "log": {
+            "type": "CR",
+            "version": "AIX 7.3 TL2",
+            "date": "2026-10-20",
+            "reference": "CR-10482"
+          }
+        },
+        {
+          "product": "Servidor de aplicaciones",
+          "mp": {
+            "version": "9.0.5.12",
+            "date": "2026-09-15",
+            "reference": "MP-A-2026-09"
+          },
+          "log": {
+            "type": "SR",
+            "version": "9.0.5.10",
+            "date": "2026-08-01",
+            "reference": "SR-000877"
+          }
+        },
+        {
+          "product": "Balanceador de carga",
+          "mp": {
+            "version": "4.8.1",
+            "date": "2026-06-16",
+            "reference": "MP-A-2026-06"
+          },
+          "log": null
+        },
+        {
+          "product": "Respaldos",
+          "mp": null,
+          "log": {
+            "type": "SR",
+            "version": "10.1.2",
+            "date": "2026-10-03",
+            "reference": "SR-000901"
+          }
+        }
       ]
     },
     {
@@ -22,7 +72,42 @@
       "segment": "Value",
       "country": "CR",
       "lastSearchAt": "2026-11-05T14:30:00.000Z",
-      "hourlyCost": null
+      "hourlyCost": null,
+      "services": [
+        {
+          "product": "Plataforma de virtualización",
+          "mp": {
+            "version": "6.7 U3",
+            "date": "2026-08-12",
+            "reference": "MP-B-2026-08"
+          },
+          "log": {
+            "type": "SR",
+            "version": "6.7 U2",
+            "date": "2026-07-02",
+            "reference": "SR-000950"
+          }
+        },
+        {
+          "product": "Consola de monitoreo",
+          "mp": {
+            "version": "3.4.0",
+            "date": "2026-08-12",
+            "reference": "MP-B-2026-08"
+          },
+          "log": null
+        },
+        {
+          "product": "Base de datos Db2",
+          "mp": null,
+          "log": {
+            "type": "CR",
+            "version": "11.5.8",
+            "date": "2026-10-28",
+            "reference": "CR-20311"
+          }
+        }
+      ]
     },
     {
       "id": "c3",
@@ -33,7 +118,8 @@
       "hourlyCost": [
         300,
         900
-      ]
+      ],
+      "services": []
     }
   ],
   "recommendations": [
@@ -43,6 +129,7 @@
       "priority": "high",
       "priorityReason": "Producto fuera de soporte",
       "text": "Actualizar el sistema operativo de los servidores de base de datos a una versión con soporte vigente.",
+      "product": "Servidores Power",
       "risk": "Si no se actúa, una falla no tendrá parche del fabricante y la recuperación dependerá de soluciones temporales.",
       "sources": [
         {
@@ -65,6 +152,7 @@
       "priority": "high",
       "priorityReason": "Recurrente en bitácoras",
       "text": "Ampliar el espacio del volumen de registros del servidor de aplicaciones.",
+      "product": "Servidor de aplicaciones",
       "risk": "Si no se actúa, el volumen se llenará de nuevo y el servicio se detendrá como en los dos incidentes previos.",
       "sources": [
         {
@@ -92,6 +180,7 @@
       "priority": "medium",
       "priorityReason": "Hallazgo del preventivo",
       "text": "Configurar la rotación automática de registros en el balanceador.",
+      "product": "Balanceador de carga",
       "risk": "Si no se actúa, el diagnóstico de fallas tomará más tiempo por registros incompletos.",
       "sources": [
         {
@@ -109,6 +198,7 @@
       "priority": "medium",
       "priorityReason": "Pendiente en bitácora",
       "text": "Programar la prueba de restauración de respaldos que quedó pendiente.",
+      "product": "Respaldos",
       "risk": "Si no se actúa, no hay evidencia de que los respaldos se puedan restaurar.",
       "sources": [
         {
@@ -126,6 +216,7 @@
       "priority": "low",
       "priorityReason": "Mejora sugerida",
       "text": "Documentar el procedimiento de reinicio ordenado de los servicios.",
+      "product": "Servidor de aplicaciones",
       "risk": "Si no se actúa, el reinicio seguirá dependiendo de una sola persona.",
       "sources": [
         {
@@ -143,6 +234,7 @@
       "priority": "high",
       "priorityReason": "Producto fuera de soporte",
       "text": "Migrar la plataforma de virtualización a una versión con soporte del fabricante.",
+      "product": "Plataforma de virtualización",
       "risk": "Si no se actúa, las vulnerabilidades nuevas no tendrán corrección.",
       "sources": [
         {
@@ -160,6 +252,7 @@
       "priority": "medium",
       "priorityReason": "Capacidad al límite",
       "text": "Revisar la capacidad de memoria del clúster, que opera por encima del 85%.",
+      "product": "Plataforma de virtualización",
       "risk": "Si no se actúa, un nodo caído dejará sin capacidad de conmutación.",
       "sources": [
         {
@@ -182,6 +275,7 @@
       "priority": "low",
       "priorityReason": "Mejora sugerida",
       "text": "Habilitar alertas de umbral de disco en la consola de monitoreo.",
+      "product": "Consola de monitoreo",
       "risk": "Si no se actúa, el llenado de disco se detectará cuando ya haya falla.",
       "sources": [
         {
@@ -199,6 +293,7 @@
       "priority": "medium",
       "priorityReason": "Pendiente en bitácora",
       "text": "Aplicar el paquete de actualizaciones acumuladas que quedó fuera de la última ventana.",
+      "product": "Servidores Windows",
       "risk": "Si no se actúa, el sistema queda dos versiones atrás de la recomendada.",
       "sources": [
         {
@@ -221,6 +316,7 @@
       "priority": "low",
       "priorityReason": "Mejora sugerida",
       "text": "Revisar los permisos de las cuentas de servicio sin uso en los últimos 90 días.",
+      "product": "Directorio de cuentas",
       "risk": "Si no se actúa, quedan accesos que nadie supervisa.",
       "sources": [
         {

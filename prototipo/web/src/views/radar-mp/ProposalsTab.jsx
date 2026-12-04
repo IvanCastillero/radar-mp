@@ -112,7 +112,7 @@ function renderEvaluation(row, { onClassificationSaved, onRatingSaved }) {
  * Ancho fijo de cada columna, en px (D-C29). La tabla se desplaza de lado cuando la tarjeta es
  * más angosta que la suma, en lugar de encimar el texto de una celda sobre la siguiente.
  */
-export const COLUMN_WIDTHS = { proposal: 280, noAction: 240, action: 200, evaluation: 220 };
+export const COLUMN_WIDTHS = { proposal: 280, product: 160, noAction: 240, action: 200, evaluation: 220 };
 const TABLE_SCROLL_X = Object.values(COLUMN_WIDTHS).reduce((sum, width) => sum + width, 0);
 
 // Sin columna «Balance» desde la 5.4 (D-C30): la proporción queda solo en el panel de ajuste.
@@ -123,6 +123,12 @@ function buildColumns(handlers) {
       key: "proposal",
       width: COLUMN_WIDTHS.proposal,
       render: (_, row) => renderProposal(row),
+    },
+    {
+      title: TEXT.columns.product,
+      key: "product",
+      width: COLUMN_WIDTHS.product,
+      render: (_, row) => row.recommendation.product || TEXT.noProduct,
     },
     {
       title: TEXT.columns.noAction,
@@ -153,7 +159,7 @@ function buildColumns(handlers) {
  * @example
  * <ProposalsTab filters={filters} onFiltersChange={handleFiltersChange} onClassificationSaved={handleClassification} onCostRowSaved={handleCost} />
  * @param {object} props
- * @param {{ priority: string, sort: string }} props.filters Filtros vigentes; viven en `Index` (D-V40).
+ * @param {{ priority: string, sort: string, product: string }} props.filters Filtros vigentes; viven en `Index` (D-V40).
  * @param {function(object): void} props.onFiltersChange Recibe solo los filtros que cambian, por ejemplo `{ sort: "newest" }`.
  * @param {function(object): void} [props.onClassificationSaved] Recibe la propuesta tras clasificarla.
  * @param {function(object): void} [props.onCostRowSaved] Recibe la fila tras guardar un ajuste o una calificación.
@@ -195,6 +201,17 @@ function ProposalsTab({ filters, onFiltersChange, onClassificationSaved, onCostR
     }
   }, [shownClientId]);
 
+  // D-V48: si el producto elegido no existe en el cliente mostrado, el filtro vuelve a «all» sin evento.
+  const currentProduct = filters.product;
+  useEffect(() => {
+    if (currentProduct === "all" || !data || !data.proposals) {
+      return;
+    }
+    if (!data.proposals.recommendations.some((item) => item.product === currentProduct)) {
+      onFiltersChange({ product: "all" });
+    }
+  }, [data, currentProduct, onFiltersChange]);
+
   const keepCostRow = useCallback((row) => {
     setSavedCostRows((previous) => ({ ...previous, [row.id]: row }));
     if (onCostRowSaved) {
@@ -229,7 +246,23 @@ function ProposalsTab({ filters, onFiltersChange, onClassificationSaved, onCostR
   const clientName = current ? current.name : "";
   const hourlyCost = data.costs ? data.costs.hourlyCost : null;
   const openRow = rows.find((row) => row.id === recParam && row.estimate);
-  const emptyText = rows.length > 0 && filters.priority !== "all" ? TEXT.emptyPriority(filters.priority) : TEXT.empty;
+  // D-V48: los productos son los de las propuestas del cliente mostrado, sin repetir y por nombre.
+  const productNames = Array.from(new Set(rows.map((row) => row.recommendation.product).filter(Boolean)))
+    .sort((a, b) => a.localeCompare(b, "es"));
+  const hasProductFilter = filters.product !== "all";
+  const hasPriorityFilter = filters.priority !== "all";
+  const clearFilters = () => onFiltersChange({ product: "all", priority: "all" });
+  let emptyText = TEXT.empty;
+  if (rows.length > 0 && hasProductFilter) {
+    emptyText = (
+      <div>
+        <p>{TEXT.emptyFilters}</p>
+        <Button onClick={clearFilters}>{FILTER_TEXT.clear}</Button>
+      </div>
+    );
+  } else if (rows.length > 0 && hasPriorityFilter) {
+    emptyText = TEXT.emptyPriority(filters.priority);
+  }
 
   const goToClient = (id) => history.push({ search: buildSearch(TAB_KEYS.PROPOSALS, id, undefined, sdl) });
 
@@ -238,6 +271,14 @@ function ProposalsTab({ filters, onFiltersChange, onClassificationSaved, onCostR
     if (value !== filters[filter]) {
       trackEvent("filter_changed", { tab: TAB_KEYS.PROPOSALS, filter, value });
       onFiltersChange({ [filter]: value });
+    }
+  };
+
+  // D-V49: el evento dice solo si hay un producto elegido, nunca su nombre.
+  const changeProduct = (product) => {
+    if (product !== filters.product) {
+      trackEvent("filter_changed", { tab: TAB_KEYS.PROPOSALS, filter: "product", value: product === "all" ? "all" : "selected" });
+      onFiltersChange({ product });
     }
   };
 
@@ -282,6 +323,25 @@ function ProposalsTab({ filters, onFiltersChange, onClassificationSaved, onCostR
             ))}
           </Select>
         </label>
+        {productNames.length > 0 && (
+          <label className="radar-mp-filter-field radar-mp-filter-field--product">
+            <span className="radar-mp-filter-label">{FILTER_TEXT.productLabel}</span>
+            <Select
+              showSearch
+              value={filters.product}
+              onChange={changeProduct}
+              filterOption={(input, option) => normalizeSearchText(option.props.children).includes(normalizeSearchText(input))}
+              dropdownClassName="radar-mp-overlay"
+              style={{ minWidth: 200 }}
+              aria-label={FILTER_TEXT.productLabel}
+            >
+              <Select.Option value="all">{FILTER_TEXT.allProducts}</Select.Option>
+              {productNames.map((name) => (
+                <Select.Option key={name} value={name}>{name}</Select.Option>
+              ))}
+            </Select>
+          </label>
+        )}
         <div className="radar-mp-filter-field radar-mp-filter-field--priority" role="group" aria-labelledby="radar-mp-priority-label">
           <span className="radar-mp-filter-label" id="radar-mp-priority-label">{FILTER_TEXT.priorityLabel}</span>
           <Radio.Group value={filters.priority} onChange={(event) => changeFilter("priority", event.target.value)}>
@@ -320,6 +380,7 @@ function ProposalsTab({ filters, onFiltersChange, onClassificationSaved, onCostR
           clientId={data.clientId}
           clientName={clientName}
           lastSearchAt={data.proposals ? data.proposals.lastSearchAt : null}
+          onSearched={reload}
         />
       )}
       <p className="radar-mp-cost-notice">
@@ -371,7 +432,7 @@ function ProposalsTab({ filters, onFiltersChange, onClassificationSaved, onCostR
 }
 
 ProposalsTab.propTypes = {
-  filters: PropTypes.shape({ priority: PropTypes.string, sort: PropTypes.string }).isRequired,
+  filters: PropTypes.shape({ priority: PropTypes.string, sort: PropTypes.string, product: PropTypes.string }).isRequired,
   onFiltersChange: PropTypes.func.isRequired,
   onClassificationSaved: PropTypes.func,
   onCostRowSaved: PropTypes.func,

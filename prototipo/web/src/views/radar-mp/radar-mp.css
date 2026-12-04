@@ -187,8 +187,32 @@
   margin: 0;
 }
 
+/* 200 px: «República Dominicana», el nombre de país más largo, se lee completo (sección 14.5). */
 .radar-mp-filter-field .ant-select {
-  min-width: 180px;
+  min-width: 200px;
+}
+
+.radar-mp-clickable-row {
+  cursor: pointer;
+}
+
+/* Si la tabla de clientes no cabe en la tarjeta, se desplaza dentro de ella en lugar de cortarse. */
+.radar-mp-clients-table .ant-table-content {
+  overflow-x: auto;
+}
+
+.radar-mp-row-actions {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.radar-mp-row-actions .ant-btn-link {
+  height: auto;
+  padding: 0;
+  text-align: left;
+  white-space: normal;
 }
 
 .radar-mp-filter-field .ant-input-affix-wrapper {
@@ -634,4 +658,16 @@
 
 .radar-mp-cost-result--stacked dd {
   margin: 0 0 8px;
+}
+
+/* Panel «Estado de los servicios» (14.6): 640 px, y todo el ancho en pantallas angostas. */
+.radar-mp-services-body {
+  overflow-x: auto;
+}
+
+@media (max-width: 768px) {
+  /* El ancho del panel va en línea desde antd; solo !important lo supera. */
+  .radar-mp-services-drawer .ant-drawer-content-wrapper {
+    width: 100% !important;
+  }
 }

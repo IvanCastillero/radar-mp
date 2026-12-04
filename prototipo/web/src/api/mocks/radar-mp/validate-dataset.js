@@ -1,6 +1,7 @@
 // Import relativo a propósito: vite.config.js (build/fictitious-datasets.js) carga este archivo
 // con Node, que no conoce los alias de src/.
 import { CATEGORY_ASSUMPTION_KEYS, RISK_CATEGORY_KEYS } from "../../../helpers/radar-mp/calculate-cost.js";
+import { normalizeSearchText } from "../../../views/radar-mp/helpers.js";
 
 // Validación del conjunto de datos (sección 3.2 de la especificación del v2 y de la
 // calculadora). session.json lo produce un proceso externo, así que se revisa al cargarlo.
@@ -13,6 +14,15 @@ const ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
 // D-V41: códigos ISO 3166-1 alfa-2. Debe coincidir con COUNTRIES de helpers.js y con la Lambda.
 const COUNTRY_CODES = ["CR", "DO", "GT", "HN", "NI", "PA", "SV"];
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+// D-V45: versiones del esquema que el validador reconoce; sin `schemaVersion` el conjunto es de la 5.
+const SCHEMA_VERSIONS = [5, 6];
+const PRODUCT_MAX = 60;
+const PRODUCT_MIN = 2;
+const VERSION_MAX = 40;
+// D-V52: tipos de registro de la bitácora.
+const LOG_TYPES = ["SR", "CR"];
+const SERVICE_FIELDS = ["product", "mp", "log"];
+const READING_FIELDS = { mp: ["version", "date", "reference"], log: ["type", "version", "date", "reference"] };
 
 /** Error de validación. El campo que falla va solo en `details`; nunca se muestra en pantalla. */
 export class DatasetValidationError extends Error {
@@ -119,7 +129,84 @@ function validateRiskCategory(item, path, categoryKeys) {
   }
 }
 
-function validateRecommendation(item, index, clientIds, categoryKeys) {
+// Fecha aaaa-mm-dd que existe en el calendario (rechaza 2026-02-30), sin pasar por la zona horaria.
+function isRealDate(value) {
+  if (typeof value !== "string" || !DATE_ONLY.test(value)) {
+    return false;
+  }
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+// Producto de 2 a 60 caracteres sin contar los espacios de los extremos (D-V47).
+function validateProduct(value, path) {
+  const length = typeof value === "string" ? value.trim().length : 0;
+  if (length < PRODUCT_MIN || length > PRODUCT_MAX) {
+    fail(path, `debe ser un texto de ${PRODUCT_MIN} a ${PRODUCT_MAX} caracteres`);
+  }
+}
+
+// Lectura de `mp` o `log` de un servicio: null u objeto con exactamente los campos de la sección 14.2.
+function validateReading(reading, path, kind) {
+  if (reading === null) {
+    return;
+  }
+  if (!isObject(reading)) {
+    fail(path, "debe ser null o un objeto");
+  }
+  Object.keys(reading).forEach((key) => {
+    if (!READING_FIELDS[kind].includes(key)) {
+      fail(`${path}.${key}`, "campo no permitido");
+    }
+  });
+  if (kind === "log" && !LOG_TYPES.includes(reading.type)) {
+    fail(`${path}.type`, "debe ser SR o CR");
+  }
+  if (typeof reading.version !== "string" || reading.version.length < 1 || reading.version.length > VERSION_MAX) {
+    fail(`${path}.version`, `debe ser un texto de 1 a ${VERSION_MAX} caracteres`);
+  }
+  if (!isRealDate(reading.date)) {
+    fail(`${path}.date`, "debe ser una fecha válida aaaa-mm-dd");
+  }
+  requireText(reading.reference, `${path}.reference`);
+}
+
+function validateServices(services, path) {
+  if (!Array.isArray(services)) {
+    fail(path, "debe ser una lista");
+  }
+  const seen = new Set();
+  services.forEach((service, index) => {
+    const servicePath = `${path}[${index}]`;
+    if (!isObject(service)) {
+      fail(servicePath, "debe ser un objeto");
+    }
+    Object.keys(service).forEach((key) => {
+      if (!SERVICE_FIELDS.includes(key)) {
+        fail(`${servicePath}.${key}`, "campo no permitido");
+      }
+    });
+    validateProduct(service.product, `${servicePath}.product`);
+    // `undefined` no vale: el campo debe venir, aunque sea null.
+    ["mp", "log"].forEach((kind) => {
+      if (service[kind] === undefined) {
+        fail(`${servicePath}.${kind}`, "debe venir, aunque sea null");
+      }
+      validateReading(service[kind], `${servicePath}.${kind}`, kind);
+    });
+    if (service.mp === null && service.log === null) {
+      fail(servicePath, "debe traer al menos mp o log");
+    }
+    const key = normalizeSearchText(service.product);
+    if (seen.has(key)) {
+      fail(`${servicePath}.product`, "está repetido en el cliente");
+    }
+    seen.add(key);
+  });
+}
+
+function validateRecommendation(item, index, clientIds, categoryKeys, isV6) {
   const path = `recommendations[${index}]`;
   if (!clientIds.has(item.clientId)) {
     fail(`${path}.clientId`, "no existe en clients");
@@ -129,6 +216,9 @@ function validateRecommendation(item, index, clientIds, categoryKeys) {
   }
   requireText(item.priorityReason, `${path}.priorityReason`);
   requireText(item.text, `${path}.text`);
+  if (isV6 || item.product !== undefined) {
+    validateProduct(item.product, `${path}.product`);
+  }
   requireText(item.risk, `${path}.risk`);
   if (!item.risk.startsWith(RISK_PREFIX)) {
     fail(`${path}.risk`, `debe empezar con «${RISK_PREFIX}»`);
@@ -146,18 +236,32 @@ function validateRecommendation(item, index, clientIds, categoryKeys) {
 /**
  * Valida el conjunto de datos del sitio.
  * @param {object} dataset Conjunto con la forma de la sección 3.2 de la especificación.
- * @param {{ requireCostAssumptions?: boolean, requireFictitious?: boolean }} [options] demo.json debe
+ * @param {{ requireCostAssumptions?: boolean, requireFictitious?: boolean, requireCountry?: boolean,
+ *   requireSchemaVersion?: 6 }} [options] demo.json debe
  *   traer la tabla de supuestos porque es la tabla por defecto (D-C05); session.json puede omitirla.
  *   `requireFictitious` exige `fictitious: true` (modo sdl y build, CA-V06); en demo y session es opcional.
  *   `requireCountry` exige `clients[].country` (modo sdl y build, D-V41); sin ella es opcional, pero si viene
  *   debe ser un código de la lista.
+ *   `requireSchemaVersion: 6` rechaza un conjunto que no sea de la versión 6 (modo sdl y build, D-V45). Sin ella,
+ *   `schemaVersion` ausente o 5 se valida como hasta la 5.5, 6 exige `recommendations[].product` y `clients[].services`,
+ *   y otro valor se rechaza.
  * @returns {object} El mismo conjunto, si cumple.
  * @throws {DatasetValidationError} Si incumple una regla; el detalle va en `error.details`.
  */
-export function validateDataset(dataset, { requireCostAssumptions = false, requireFictitious = false, requireCountry = false } = {}) {
+export function validateDataset(dataset, {
+  requireCostAssumptions = false, requireFictitious = false, requireCountry = false, requireSchemaVersion,
+} = {}) {
   if (!isObject(dataset)) {
     fail("dataset", "debe ser un objeto");
   }
+  // Estricto: el texto "6" no cuenta como versión.
+  if (dataset.schemaVersion !== undefined && !SCHEMA_VERSIONS.includes(dataset.schemaVersion)) {
+    fail("schemaVersion", `debe ser ${SCHEMA_VERSIONS.join(" o ")}`);
+  }
+  if (requireSchemaVersion !== undefined && dataset.schemaVersion !== requireSchemaVersion) {
+    fail("schemaVersion", `debe ser ${requireSchemaVersion}`);
+  }
+  const isV6 = dataset.schemaVersion === 6;
   // Estricto con `true`: el texto "true" o un número no cuentan como marca de dato ficticio.
   if (requireFictitious && dataset.fictitious !== true) {
     fail("fictitious", "debe ser true");
@@ -188,6 +292,9 @@ export function validateDataset(dataset, { requireCostAssumptions = false, requi
     if (client.hourlyCost !== undefined && client.hourlyCost !== null) {
       validatePair(client.hourlyCost, `${path}.hourlyCost`);
     }
+    if (isV6 || client.services !== undefined) {
+      validateServices(client.services, `${path}.services`);
+    }
   });
   if (dataset.costAssumptions !== undefined) {
     validateCostAssumptions(dataset.costAssumptions);
@@ -196,6 +303,6 @@ export function validateDataset(dataset, { requireCostAssumptions = false, requi
   }
   const categoryKeys = dataset.costAssumptions ? Object.keys(dataset.costAssumptions.categories) : null;
   requireUniqueIds(dataset.recommendations, "recommendations");
-  dataset.recommendations.forEach((item, index) => validateRecommendation(item, index, clientIds, categoryKeys));
+  dataset.recommendations.forEach((item, index) => validateRecommendation(item, index, clientIds, categoryKeys, isV6));
   return dataset;
 }
