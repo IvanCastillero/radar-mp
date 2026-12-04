@@ -1,6 +1,6 @@
 # Especificación del prototipo: radar-mp-lista-priorizada
 
-Versión 5.5 (2026-11-30). La 5.5 agrega la barra de búsqueda y filtros, el país del cliente y el evento `filter_changed` (sección 13); prevalece sobre las secciones 1 a 12 donde las contradice. Versión 5.4 (2026-11-30). La 5.4 corrige el desborde del costo y saca el balance de la tabla (sección 12). Versión 5.3 (2026-11-30). La 5.3 cambia los textos de la calculadora para que se entienda sola (sección 11) y prevalece sobre las secciones 9 y 10 donde las contradice. Versión 5.2 (2026-11-27). La 5.2 corrige la 5.1 con la segunda auditoría de seguridad (sección 10, V10), que prevalece sobre V1 a V9 donde las contradice. La 5.1 corrigió la 5 con la primera auditoría (V9). La 5 prepara el sitio para una semana de uso libre con 5 SDL, publicado en el sandbox de AWS con datos ficticios: su especificación es la sección 10 y prevalece sobre las secciones 1 a 9 donde las contradice. Encargo de origen: `proto/encargos/2026-11-27-plataforma-v5.md`.
+Versión 6 (2026-12-04). La 6 agrega el clic en la fila de «Mis clientes», el producto de cada propuesta con su filtro, pruebas del filtro por país con 4 o más países y la vista «Estado de los servicios» (sección 14); prevalece sobre las secciones 1 a 13 donde las contradice. Encargo de origen: la sesión gestora, 2026-12-04. Versión 5.5 (2026-11-30). La 5.5 agrega la barra de búsqueda y filtros, el país del cliente y el evento `filter_changed` (sección 13); prevalece sobre las secciones 1 a 12 donde las contradice. Versión 5.4 (2026-11-30). La 5.4 corrige el desborde del costo y saca el balance de la tabla (sección 12). Versión 5.3 (2026-11-30). La 5.3 cambia los textos de la calculadora para que se entienda sola (sección 11) y prevalece sobre las secciones 9 y 10 donde las contradice. Versión 5.2 (2026-11-27). La 5.2 corrige la 5.1 con la segunda auditoría de seguridad (sección 10, V10), que prevalece sobre V1 a V9 donde las contradice. La 5.1 corrigió la 5 con la primera auditoría (V9). La 5 prepara el sitio para una semana de uso libre con 5 SDL, publicado en el sandbox de AWS con datos ficticios: su especificación es la sección 10 y prevalece sobre las secciones 1 a 9 donde las contradice. Encargo de origen: `proto/encargos/2026-11-27-plataforma-v5.md`.
 
 Versión 4 (2026-11-14). Reemplaza a la versión 3 aprobada el 2026-11-12; los cambios están en la sección 8. La 2.1 retira la HU03 y la pestaña Aviso por correo. La 3 une la calculadora del costo de no actuar (feature F02) al portal en un solo prototipo: su especificación es la sección 9. La 4 une las pestañas Propuestas y Costo de no actuar en una sola, «Propuestas y costo», y cambia cómo se muestra y se compara el costo (decisiones D-C15 a D-C22).
 
@@ -1285,3 +1285,131 @@ La sesión que arma el `session.json` (skills `radar-mp-propuestas` y `radar-mp-
 | ID | Punto | Responde |
 |---|---|---|
 | PA-V03 | Confirmar la lista de países: ¿son los siete de la sección 13.2 o hay otros donde GBM tenga clientes de MP? | Iván Castillero |
+
+## 14. Versión 6: mejoras del feedback del 4-dic
+
+Encargo de la sesión gestora (2026-12-04), antes de liberar el enlace a los SDL. La hace la sesión de plataforma en la rama `feat/v6-feedback-sdl`, que parte de `main` (`01808e2`, con la 5.5). Prevalece sobre las secciones 1 a 13 donde las contradice. No cambia la calculadora (supuestos, cálculo ni columnas de costo) ni el CSV de exportación.
+
+Prioridad: los puntos 1 a 3 (secciones 14.3 a 14.5) para el lunes 7-dic. El punto 4 (sección 14.6) puede salir en una segunda versión si no queda listo el lunes en la mañana.
+
+### 14.1 Decisiones
+
+| ID | Decisión | Por qué |
+|---|---|---|
+| D-V45 | **Versión del esquema.** El conjunto agrega `schemaVersion`, un entero: si falta o es `5`, se valida como hasta la 5.5; si es `6`, se exigen `recommendations[].product` y `clients[].services`; otro valor se rechaza. `validateDataset(dataset, { requireSchemaVersion: 6 })` rechaza un conjunto que no sea de la versión 6. El modo `sdl` y `checkFictitiousDatasets` (build) usan esa opción; `demo` y `session` no, para no romper los `session.json` existentes. | Los campos nuevos son obligatorios solo en los conjuntos de la versión 6, como pide el encargo. Exigirla en `sdl` y en el build evita que un SDL vea la columna «Producto» vacía. |
+| D-V46 | **Clic en la fila o en el nombre abre las propuestas.** En «Mis clientes», el nombre del cliente pasa a ser un enlace a sus propuestas (el mismo destino que «Ver propuestas», con el código del SDL) y un clic en cualquier otra parte de la fila hace lo mismo. Los clics en enlaces y botones de la fila («Ver propuestas», «Estado de los servicios») no disparan el clic de la fila. La fila muestra el cursor de mano. | Es el feedback: las personas hacen clic en la fila o en el nombre y no pasaba nada. El enlace en el nombre deja el camino también con teclado. |
+| D-V47 | **Producto por propuesta.** Cada propuesta lleva `product`: el producto o servicio al que aplica, en texto (por ejemplo «IBM MQ» o «Servidores Power»). Conviene que se escriba igual que en `services[].product` del mismo cliente, pero el validador no lo exige. | La propuesta puede tratar de algo que no está en la lista de servicios contratados. |
+| D-V48 | **Filtro por producto en «Propuestas y costo».** Un `Select` «Producto» en la barra, con «Todos los productos» y los productos de las propuestas del cliente elegido, por nombre. Vive en el estado de `Index` como los demás filtros (`product`, por defecto `"all"`). Si al cambiar de cliente el producto elegido no existe en el nuevo, el filtro vuelve a «Todos los productos» sin registrar evento. | El producto depende del cliente: dejarlo puesto daría una tabla vacía sin motivo. |
+| D-V49 | **El evento del filtro por producto no lleva el nombre.** `filter_changed` con `tab: "propuestas"`, `filter: "product"` y `value` `"selected"` o `"all"`. | Sigue la regla de D-V43: la Lambda valida con lista blanca y no guarda texto libre. |
+| D-V50 | **«Estado de los servicios» en un panel lateral.** El enlace va en la columna «Acción» de «Mis clientes», junto a «Ver propuestas». Abre un `Drawer` de antd con la lista de productos del cliente. No cambia la URL ni la pestaña. Solo lectura. | Es una consulta rápida que no saca al SDL de su lista. |
+| D-V51 | **Qué fuente manda.** Cada servicio trae lo que dice el informe de MP (`mp`) y lo que dice la bitácora (`log`), y al menos uno de los dos. El portal muestra la lectura de `log` si su fecha es posterior a la de `mp`; si no, la de `mp`. Con fechas iguales manda el MP. No se calcula nada más. | Es la regla del encargo («si la bitácora es más reciente que el MP, manda la bitácora»). En el portal se puede probar; en los datos dependería de cada corrida del skill. |
+| D-V52 | **Registro de tipo CR en la bitácora.** Las lecturas de la bitácora son de tipo `SR` (solicitud de servicio) o `CR` (solicitud de cambio). `sources[].type` de las propuestas no cambia (`MP`, `IN`, `SR`). | El encargo nombra SR y CR como origen de la versión. |
+| D-V53 | **Evento `services_opened`.** Se registra al abrir «Estado de los servicios», con `clientId`. | Para saber en la semana de uso si los SDL usan la vista nueva. |
+
+### 14.2 Contratos
+
+**Conjunto de datos** (cambia las secciones 3.2, V3.1 y 13.2):
+
+| Campo | Regla |
+|---|---|
+| `schemaVersion` | Opcional, entero `5` o `6`. Sin él, el conjunto es de la versión 5. |
+| `recommendations[].product` | Versión 6: obligatorio, texto de 2 a 60 caracteres sin contar espacios al inicio ni al final. Versión 5: opcional; si viene, cumple la misma regla. |
+| `clients[].services` | Versión 6: obligatorio, lista (puede estar vacía). Versión 5: opcional; si viene, cumple las reglas de abajo. |
+| `services[].product` | Texto de 2 a 60 caracteres. No se repite dentro del mismo cliente (se compara con `normalizeSearchText`). |
+| `services[].mp` | `null` u objeto `{ version, date, reference }`: lo que dice el informe de MP. |
+| `services[].log` | `null` u objeto `{ type, version, date, reference }`, con `type` en `SR` o `CR`: lo que dice la bitácora. |
+| `version` | Texto de 1 a 40 caracteres (por ejemplo «9.3.0.5» o «AIX 7.3 TL2»). |
+| `date` | `aaaa-mm-dd`, una fecha válida. |
+| `reference` | Texto no vacío, como `sources[].reference`. |
+| — | Al menos uno de `mp` y `log` no es `null`. Otro campo dentro de un servicio se rechaza. |
+
+Ejemplo:
+
+```json
+{
+  "product": "IBM MQ",
+  "mp": { "version": "9.2.0.4", "date": "2026-09-15", "reference": "MP-A-2026-09" },
+  "log": { "type": "CR", "version": "9.3.0.5", "date": "2026-10-20", "reference": "CR-10482" }
+}
+```
+
+Valores ficticios: `demo.json`, `T4K2Q8M1ZP.json` y `T9Q7W3R5XN.json` pasan a `schemaVersion: 6`, con `product` en cada propuesta y de 2 a 4 servicios por cliente. En cada conjunto hay al menos un servicio donde manda la bitácora, uno donde manda el MP, uno solo con `mp` y uno solo con `log`, y un cliente de `demo.json` con `services: []`. Los 5 conjuntos de los SDL los entrega la sesión de datos (sección 14.7).
+
+**Service** (`radar-mp.service.js`):
+
+| Función | Cambio |
+|---|---|
+| `getClients()` | Cada cliente agrega `hasServices`: `true` si el conjunto trae `services` para ese cliente (aunque esté vacía). |
+| `getRecommendations(clientId)` | Cada propuesta agrega `product` (texto recortado o `null`). |
+| `getServices(clientId)` | Nueva. Devuelve `{ clientName, services: [{ product, version, updatedAt, source: { kind, type, reference, date } }] }`, por producto en orden alfabético (`localeCompare` en español). `kind` es `"mp"` o `"log"` según D-V51; `version` y `updatedAt` son los de la lectura que manda. Rechaza con 404 «El cliente no existe.» si el cliente no existe. Si el cliente no trae `services`, devuelve la lista vacía. |
+| `trackEvent` | Tipos nuevos de la tabla de eventos. |
+
+**Funciones puras nuevas** (`helpers.js`):
+
+| Función | Entrada | Salida |
+|---|---|---|
+| `pickServiceReading(service)` | un servicio del conjunto | `{ kind: "log", ...service.log }` si `log` no es `null` y su fecha es posterior a la de `mp` (o `mp` es `null`); si no, `{ kind: "mp", ...service.mp }`. |
+| `formatServiceSource(source)` | `source` de `getServices` | MP: «MP de {mes} de {aaaa} ({reference})», por ejemplo «MP de septiembre de 2026 (MP-A-2026-09)». Bitácora: «{SR o CR} del {aaaa-mm-dd} en la bitácora ({reference})», por ejemplo «CR del 2026-10-20 en la bitácora (CR-10482)». El mes va en minúsculas y en español, sin depender de la zona horaria. |
+| `filterAndSortRows(rows, { priority, sort, product })` | como en la 5.5, más `product` (nombre o `"all"`) | además, solo las filas con ese producto (comparación exacta del texto recortado). |
+
+**Estado de los filtros** (`Index`): `{ name: "", country: "all", priority: "all", sort: "priority", product: "all" }`.
+
+**Eventos** (se agregan a la tabla de V3.3; el portal y la Lambda validan igual):
+
+| `type` | Campos | Valores | Dónde se registra |
+|---|---|---|---|
+| `filter_changed` | `tab`, `filter`, `value` | Lo de la 5.5, más `tab: "propuestas"` con `filter: "product"` y `value` en `selected` o `all`. | `ProposalsTab`, al cambiar el producto. Elegir otro producto estando ya uno elegido registra `"selected"` otra vez. |
+| `services_opened` | `clientId` | `clientId` con la regla de V3.4 | `ClientsTab`, al abrir el panel |
+
+La exportación no cambia: los eventos salen como filas `event`.
+
+### 14.3 Punto 1: clic en la fila o en el nombre
+
+- La celda «Cliente» es un `Link` con el mismo destino que «Ver propuestas» (`buildSearch(TAB_KEYS.PROPOSALS, client.id, undefined, sdl)`).
+- `Table` con `onRow`: un clic en la fila hace `history.push` a ese destino, salvo que el clic venga de un `a` o un `button` dentro de la fila.
+- Clase `radar-mp-clickable-row` con `cursor: pointer` y el fondo de hover de antd.
+- **HTML de un solo archivo:** el HTML se construye en la rama `feat/html-compartible` (enrutador por hash, `build:html`), que no está en `main`. Para revisar el punto 1 en el HTML hay que integrar esa rama en `feat/v6-feedback-sdl` (con permiso de Iván Castillero) y generar el HTML con los conjuntos de la versión 6. La prueba manual TC-F1-193 se hace sobre ese HTML.
+
+### 14.4 Punto 2: columna y filtro «Producto»
+
+- Columna «Producto» en la tabla de «Propuestas y costo», después de «Propuesta» y antes de «Pérdida esperada si no se actúa (12 meses)». Muestra `product` o «—». No toca las columnas ni la lógica de costo; se deja una nota para la sesión de calculadora en `proto/encargos/2026-12-04-nota-calculadora-v6.md`.
+- Barra, en este orden: «Cliente», «Producto», «Prioridad», «Orden», «Ver el criterio de prioridad».
+- `Select` con etiqueta visible «Producto», `aria-label` igual, `showSearch` con `normalizeSearchText`. Primera opción «Todos los productos»; después, los productos de las propuestas del cliente, sin repetir y por nombre. Si ninguna propuesta del cliente trae `product`, el `Select` no se muestra.
+- Sin propuestas con los filtros elegidos: si el producto es «Todos los productos», el texto de la 5.5; si no, «Este cliente no tiene propuestas con esos filtros.» y un botón «Quitar filtros» que vuelve `product` y `priority` a `"all"`.
+
+### 14.5 Punto 3: filtro por país con 4 o más países
+
+No cambia el comportamiento de la 5.5. Se agregan pruebas con un conjunto construido en la prueba de 6 clientes en 4 países (CR, GT, HN y PA, dos de ellos con dos clientes): el `Select` lista los 4 países por nombre después de «Todos los países»; cada país deja solo sus clientes; el país combinado con la búsqueda por nombre funciona; y con un país elegido, «Quitar filtros» vuelve a mostrar los 6. En el navegador se revisa que «República Dominicana», el nombre más largo, se lee completo en el `Select` y en la lista (ancho mínimo del `Select`: 200 px).
+
+### 14.6 Punto 4: «Estado de los servicios»
+
+- En la columna «Acción» de «Mis clientes», después de «Ver propuestas», un botón con estilo de enlace «Estado de los servicios». Solo aparece si `hasServices` es `true`.
+- Abre `ServicesDrawer` (`components/radar-mp/ServicesDrawer.jsx`), un `Drawer` a la derecha, de 640 px de ancho (100 % por debajo de 768 px), que se cierra con su botón, con Esc o con un clic fuera. Al cerrar, el foco vuelve al botón que lo abrió.
+- Título: «Estado de los servicios: {nombre del cliente}». Subtítulo: «Versión de cada producto contratado según el informe de MP o la bitácora. Si la bitácora es más reciente que el MP, se muestra la de la bitácora.»
+- Tabla sin paginación con las columnas «Producto», «Versión actual», «Última actualización» (`aaaa-mm-dd`, tal cual) y «Fuente» (`formatServiceSource`).
+- Carga con `getServices`: mientras carga, «Cargando…» (el `Spin` de hoy); si falla, `LoadError` con «Reintentar»; con la lista vacía, «No hay datos de los servicios de este cliente.».
+- Registra `services_opened` al abrirse.
+
+### 14.7 Lo que cambia en la sesión de datos
+
+Resumen en `proto/encargos/2026-12-04-esquema-v6.md`, que se escribe después de la aprobación. En corto: los conjuntos por SDL pasan a `schemaVersion: 6`, con `product` en cada propuesta y `services` en cada cliente, tomando la versión del informe de MP y de las SR o CR de la bitácora; validan con `requireSchemaVersion: 6` antes de copiar. Si un documento no dice la versión de un producto, el servicio no se inventa: se omite o lleva solo la lectura que sí existe.
+
+### 14.8 Criterios de aceptación
+
+- **CA-V39** `validateDataset` acepta un conjunto sin `schemaVersion` y sin campos nuevos, y rechaza `schemaVersion: 7`. Con `schemaVersion: 6` rechaza una propuesta sin `product`, con `product` de 1 o de 61 caracteres y un cliente sin `services`. Con `requireSchemaVersion: 6` rechaza un conjunto de la versión 5. Los tres conjuntos ficticios son de la versión 6 y pasan.
+- **CA-V40** El validador rechaza un servicio sin `mp` ni `log`, un producto repetido en el mismo cliente (también con otra capitalización o sin acentos), `log.type` `IN`, una fecha `2026-02-30`, una versión de 41 caracteres y un campo extra. El modo `sdl` da enlace no válido con un conjunto de la versión 5.
+- **CA-V41** En «Mis clientes», un clic en el nombre o en otra celda de la fila abre «Propuestas y costo» con ese cliente y conserva el código del SDL; un clic en «Estado de los servicios» no cambia de pestaña.
+- **CA-V42** Con 6 clientes en 4 países, el filtro por país lista los 4 por nombre, cada uno deja solo sus clientes, se combina con la búsqueda por nombre y «Quitar filtros» vuelve a los 6.
+- **CA-V43** La columna «Producto» muestra el producto o «—». El filtro «Producto» lista los productos del cliente sin repetir y por nombre, deja solo sus propuestas, se combina con la prioridad, se conserva al ir a otra pestaña y vuelve a «Todos los productos» al elegir un cliente que no lo tiene. Las columnas y los valores de costo no cambian.
+- **CA-V44** `filter_changed` con `product` registra `"selected"` o `"all"` y nunca el nombre del producto. La Lambda acepta `propuestas`/`product`/`selected` y `all`, y responde 400 a `propuestas`/`product`/`IBM MQ` y a `clientes`/`product`/`all`.
+- **CA-V45** `pickServiceReading` elige la bitácora solo si su fecha es posterior a la del MP; con fechas iguales, el MP; con una sola lectura, esa. `formatServiceSource` da los textos de la sección 14.2. `getServices` ordena por producto y rechaza un cliente que no existe.
+- **CA-V46** «Estado de los servicios» abre el panel con el título, las cuatro columnas, la fuente que manda y el texto vacío de la sección 14.6; registra `services_opened`; no aparece en un cliente sin `services`. La Lambda acepta `services_opened` con `clientId` y responde 400 con un campo extra.
+- **CA-V47** Las pruebas de la 5.5 y anteriores siguen en verde, salvo las que cambian sus valores esperados por los campos nuevos (marcadas «(v6)» en la matriz).
+
+### 14.9 Puntos abiertos
+
+| ID | Punto | Responde |
+|---|---|---|
+| PA-V04 | Integrar `feat/html-compartible` en `feat/v6-feedback-sdl` para revisar el punto 1 en el HTML de un solo archivo. | Iván Castillero |
+| PA-V05 | El build y el modo `sdl` exigen la versión 6 (D-V45): hasta que la sesión de datos entregue los 5 conjuntos con `product` y `services`, el sitio de los SDL no se puede construir con esta versión. | Sesión de datos |
+| PA-V06 | ¿Hay otros orígenes de la versión además del MP y de las SR o CR de la bitácora (por ejemplo, el inventario del contrato)? | Iván Castillero |
