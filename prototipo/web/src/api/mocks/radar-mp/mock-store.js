@@ -8,7 +8,10 @@ import { validateDataset } from "api/mocks/radar-mp/validate-dataset.js";
 // El glob no falla si el archivo no existe.
 const SESSION_LOADERS =
   import.meta.env.VITE_RADAR_DATASET === "session" ? import.meta.glob("./fixtures/session.json") : {};
-const DATASET_LOADERS = { ...import.meta.glob("./fixtures/demo.json"), ...SESSION_LOADERS };
+// HTML compartible: un solo archivo con los datos ficticios dentro (fixtures/compartible.json, fuera de git).
+const SHAREABLE_LOADERS =
+  import.meta.env.VITE_RADAR_DATASET === "compartible" ? import.meta.glob("./fixtures/compartible.json") : {};
+const DATASET_LOADERS = { ...import.meta.glob("./fixtures/demo.json"), ...SESSION_LOADERS, ...SHAREABLE_LOADERS };
 
 const LATENCY_MS = 300;
 const SEARCH_LATENCY_MS = 2000;
@@ -73,6 +76,12 @@ export const costAdjustments = new Map();
 /** Calificaciones del rango: id de recomendación → { rating, reason }. Solo en memoria. */
 export const costRatings = new Map();
 
+/**
+ * Clientes en los que ya se pulsó «Buscar propuestas». Las propuestas con `pendingSearch: true` de
+ * esos clientes se muestran; las de los demás quedan ocultas hasta su búsqueda. Solo en memoria.
+ */
+export const searchedClients = new Set();
+
 /** Eventos de uso registrados sin backend (D-V07), en orden. Solo en memoria; las pruebas los consultan. */
 export const trackedEvents = [];
 
@@ -106,6 +115,7 @@ export function resetMockStore(overrides = {}) {
   lastSearches.clear();
   costAdjustments.clear();
   costRatings.clear();
+  searchedClients.clear();
   trackedEvents.length = 0;
   // Simula una carga de página nueva: otro visitId.
   visitId = null;
@@ -171,7 +181,7 @@ async function fetchSdlDataset(code) {
     throw new InvalidLinkError();
   }
   try {
-    return validateDataset(await response.json(), { requireFictitious: true, requireCountry: true });
+    return validateDataset(await response.json(), { requireFictitious: true, requireCountry: true, requireSchemaVersion: 6 });
   } catch {
     throw new InvalidLinkError();
   }
@@ -218,7 +228,32 @@ export async function readDataset() {
   if (config.scenario === "empty") {
     return { ...dataset, clients: [], recommendations: [] };
   }
-  return dataset;
+  return withoutPendingProposals(dataset);
+}
+
+// Oculta las propuestas pendientes de búsqueda de los clientes que todavía no se buscaron.
+function withoutPendingProposals(dataset) {
+  if (!dataset.recommendations.some((item) => item.pendingSearch === true)) {
+    return dataset;
+  }
+  const recommendations = dataset.recommendations.filter(
+    (item) => item.pendingSearch !== true || searchedClients.has(item.clientId),
+  );
+  return { ...dataset, recommendations };
+}
+
+/**
+ * Marca el cliente como buscado y dice cuántas propuestas pendientes aparecen por eso.
+ * @param {string} clientId Id del cliente.
+ * @returns {Promise<number>} Propuestas reveladas en esta búsqueda; 0 si no tenía o ya se habían mostrado.
+ */
+export async function revealPendingProposals(clientId) {
+  if (searchedClients.has(clientId)) {
+    return 0;
+  }
+  const before = (await readDataset()).recommendations.length;
+  searchedClients.add(clientId);
+  return (await readDataset()).recommendations.length - before;
 }
 
 /**

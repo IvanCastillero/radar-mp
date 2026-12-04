@@ -59,7 +59,12 @@ export const COUNTRY_CODES = ["CR", "DO", "GT", "HN", "NI", "PA", "SV"];
 // nunca llega: solo "text" o "empty".
 const FILTER_VALUES = {
   clientes: { name: ["text", "empty"], country: ["all", ...COUNTRY_CODES] },
-  propuestas: { priority: ["all", "high", "medium", "low"], sort: ["priority", "newest", "oldest"] },
+  // D-V49: del producto solo viaja si hay uno elegido; el nombre nunca llega.
+  propuestas: {
+    priority: ["all", "high", "medium", "low"],
+    sort: ["priority", "newest", "oldest"],
+    product: ["selected", "all"],
+  },
 };
 
 // Motivo obligatorio y mínimo de caracteres por valor; con los demás valores se descarta.
@@ -76,6 +81,8 @@ export const EVENT_FIELDS = {
   assumptions_adjusted: ["recommendationId", "fields"],
   search_clicked: ["clientId"],
   filter_changed: ["tab", "filter", "value"],
+  // D-V53: se abre «Estado de los servicios» de un cliente.
+  services_opened: ["clientId"],
 };
 
 const has = (object, key) => Object.hasOwn(object, key);

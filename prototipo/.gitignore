@@ -13,6 +13,8 @@ web/src/api/mocks/radar-mp/fixtures/*
 !web/src/api/mocks/radar-mp/fixtures/demo.json
 *.csv
 # Conjuntos por SDL (versión 5): los códigos reales y sus datos no van a git. Solo los dos de prueba.
+# HTML compartible: build intermedio y archivo final (lleva los datos ficticios dentro).
+web/dist-html/
 web/datasets/sdl/*
 !web/datasets/sdl/T4K2Q8M1ZP.json
 !web/datasets/sdl/T9Q7W3R5XN.json

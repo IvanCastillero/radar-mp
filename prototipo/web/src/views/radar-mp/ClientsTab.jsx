@@ -1,9 +1,10 @@
-import React from "react";
-import { Link, useLocation } from "react-router-dom";
+import React, { useRef, useState } from "react";
+import { Link, useHistory, useLocation } from "react-router-dom";
 import PropTypes from "prop-types";
 import { Button, Input, Select, Spin, Table } from "antd";
 import { getClients, trackEvent } from "api/services/radar-mp.service.js";
 import LoadError from "components/radar-mp/LoadError.jsx";
+import ServicesDrawer from "components/radar-mp/ServicesDrawer.jsx";
 import {
   COUNTRIES, DEFAULT_FILTERS, STATUS, TAB_KEYS, TEXTS, buildSearch, filterClients, formatSearchDate, getErrorMessage,
   getSdlParam,
@@ -15,8 +16,13 @@ const FILTER_TEXTS = TEXTS.clients.filters;
 const SEARCH_MAX_LENGTH = 60;
 
 // El enlace de cada fila conserva el código del SDL (CA-V05), por eso las columnas se arman con él.
-const buildColumns = (sdl) => [
-  { title: COLUMN_TEXTS.name, dataIndex: "name", key: "name" },
+const buildColumns = (sdl, onOpenServices) => [
+  {
+    title: COLUMN_TEXTS.name,
+    key: "name",
+    // D-V46: el nombre es un enlace para llegar a las propuestas también con teclado.
+    render: (_, client) => <Link to={buildSearch(TAB_KEYS.PROPOSALS, client.id, undefined, sdl)}>{client.name}</Link>,
+  },
   {
     title: COLUMN_TEXTS.country,
     key: "country",
@@ -32,7 +38,15 @@ const buildColumns = (sdl) => [
     title: COLUMN_TEXTS.action,
     key: "action",
     render: (_, client) => (
-      <Link to={buildSearch(TAB_KEYS.PROPOSALS, client.id, undefined, sdl)}>{TEXTS.clients.viewProposals}</Link>
+      // Uno debajo del otro, para que la columna no desborde la tarjeta a 1024 px.
+      <div className="radar-mp-row-actions">
+        <Link to={buildSearch(TAB_KEYS.PROPOSALS, client.id, undefined, sdl)}>{TEXTS.clients.viewProposals}</Link>
+        {client.hasServices && (
+          <Button type="link" onClick={(event) => onOpenServices(client, event.currentTarget)}>
+            {TEXTS.clients.viewServices}
+          </Button>
+        )}
+      </div>
     ),
   },
 ];
@@ -48,8 +62,24 @@ const buildColumns = (sdl) => [
  * @param {function(object): void} props.onFiltersChange Recibe solo los filtros que cambian, por ejemplo `{ country: "PA" }`.
  */
 function ClientsTab({ filters, onFiltersChange }) {
+  const history = useHistory();
   const location = useLocation();
   const { status, data, error, reload } = useLoadState(getClients);
+  const [servicesClient, setServicesClient] = useState(null);
+  const servicesTrigger = useRef(null);
+
+  const openServices = (client, trigger) => {
+    servicesTrigger.current = trigger;
+    setServicesClient({ id: client.id, name: client.name });
+  };
+
+  // El foco vuelve al botón que abrió el panel (14.6).
+  const closeServices = () => {
+    setServicesClient(null);
+    if (servicesTrigger.current) {
+      servicesTrigger.current.focus();
+    }
+  };
 
   // D-V43: el nombre solo registra el paso de vacío a texto y de texto a vacío; nunca lo escrito.
   const changeName = (name) => {
@@ -70,6 +100,16 @@ function ClientsTab({ filters, onFiltersChange }) {
     changeName(DEFAULT_FILTERS.name);
     changeCountry(DEFAULT_FILTERS.country);
   };
+
+  // D-V46: un clic en la fila abre las propuestas, salvo que venga de un enlace o un botón de la fila.
+  const buildRowProps = (client) => ({
+    onClick: (event) => {
+      if (event.target.closest("a, button")) {
+        return;
+      }
+      history.push({ search: buildSearch(TAB_KEYS.PROPOSALS, client.id, undefined, getSdlParam(location.search)) });
+    },
+  });
 
   if (status === STATUS.LOADING) {
     return (
@@ -130,11 +170,17 @@ function ClientsTab({ filters, onFiltersChange }) {
       )}
       <Table
         rowKey="id"
-        columns={buildColumns(getSdlParam(location.search))}
+        className="radar-mp-clients-table"
+        rowClassName="radar-mp-clickable-row"
+        onRow={buildRowProps}
+        columns={buildColumns(getSdlParam(location.search), openServices)}
         dataSource={visibleClients}
         pagination={{ pageSize: 10 }}
         locale={{ emptyText }}
       />
+      {servicesClient && (
+        <ServicesDrawer clientId={servicesClient.id} clientName={servicesClient.name} onClose={closeServices} />
+      )}
     </section>
   );
 }

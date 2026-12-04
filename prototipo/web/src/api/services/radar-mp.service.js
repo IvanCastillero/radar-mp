@@ -6,6 +6,7 @@ import {
   costAdjustments,
   costRatings,
   getDatasetMode,
+  revealPendingProposals,
   getScenario,
   getSdlCode,
   getSearchLatencyMs,
@@ -28,6 +29,7 @@ import {
   normalizeAssumptions,
   validateAssumptions,
 } from "helpers/radar-mp/calculate-cost.js";
+import { pickServiceReading } from "views/radar-mp/helpers.js";
 
 // Este es el único archivo que sabe que los datos son ficticios. En el MVP se
 // reemplaza por llamadas a apiClient (ver radar-mp.endpoints.js).
@@ -164,6 +166,8 @@ function buildRecommendationViews(dataset, clientId) {
       priority: item.priority,
       priorityReason: item.priorityReason,
       text: item.text,
+      // D-V47: el producto es opcional en la versión 5; vacío se entrega como null.
+      product: typeof item.product === "string" && item.product.trim() !== "" ? item.product.trim() : null,
       risk: item.risk,
       isNew: item.isNew,
       sources: item.sources,
@@ -261,6 +265,8 @@ const EVENT_FIELDS = {
   search_clicked: ["clientId"],
   // D-V43: `value` de la búsqueda por nombre es solo "text" o "empty"; el texto escrito nunca viaja.
   filter_changed: ["tab", "filter", "value"],
+  // D-V53: se abre «Estado de los servicios» de un cliente.
+  services_opened: ["clientId"],
 };
 
 const isEventValue = (value) => (
@@ -345,7 +351,8 @@ export async function getMe() {
  * Lista los clientes con sus conteos, ordenados por nombre.
  * @returns {Promise<Array<{ id: string, name: string, segment: string, recommendationCount: number,
  *   highPriorityCount: number, newCount: number, pendingCount: number, lastSearchAt: (string|null),
- *   country: (string|null) }>>}
+ *   country: (string|null), hasServices: boolean }>>} `hasServices` es true si el conjunto trae `services`
+ *   para el cliente, aunque esté vacía (D-V50).
  * @throws {ServiceError} 500 si falla la carga.
  */
 export async function getClients() {
@@ -357,6 +364,7 @@ export async function getClients() {
         name: client.name,
         segment: client.segment,
         country: client.country || null,
+        hasServices: Array.isArray(client.services),
         recommendationCount: items.length,
         highPriorityCount: items.filter((item) => item.priority === "high").length,
         newCount: items.filter((item) => item.isNew).length,
@@ -391,6 +399,35 @@ export async function getRecommendations(clientId) {
 }
 
 /**
+ * Estado de los servicios de un cliente (D-V50, D-V51): por producto, la versión de la lectura que manda
+ * entre el informe de MP y la bitácora. Solo lectura.
+ * @param {string} clientId Id del cliente.
+ * @returns {Promise<{ clientName: string, services: Array<{ product: string, version: string, updatedAt: string,
+ *   source: { kind: ("mp"|"log"), type: string, reference: string, date: string } }> }>} Ordenados por producto
+ *   en español; lista vacía si el cliente no trae `services`. `type` es «MP», «SR» o «CR».
+ * @throws {ServiceError} 404 si el cliente no existe; 500 si falla la carga.
+ */
+export async function getServices(clientId) {
+  return runOperation("getServices", { isRead: true }, (dataset) => {
+    const client = dataset.clients.find((item) => item.id === clientId);
+    if (!client) {
+      throw new ServiceError("getServices", 404, MESSAGES.clientNotFound);
+    }
+    const services = (client.services || []).map((service) => {
+      const { kind, type, version, date, reference } = pickServiceReading(service);
+      return {
+        product: service.product,
+        version,
+        updatedAt: date,
+        source: { kind, type: kind === "mp" ? "MP" : type, reference, date },
+      };
+    });
+    services.sort((a, b) => a.product.localeCompare(b.product, "es"));
+    return { clientName: client.name, services };
+  });
+}
+
+/**
  * Simulacro de la búsqueda de propuestas (D-10): espera, actualiza en memoria la fecha de la
  * última búsqueda del cliente y cuenta sus propuestas nuevas. No analiza nada ni cambia la lista.
  * @param {string} clientId Id del cliente.
@@ -413,11 +450,16 @@ export async function searchProposals(clientId) {
       searchedAt = saved.searchedAt;
     }
     lastSearches.set(client.id, searchedAt);
+    // HTML compartible: la búsqueda muestra las propuestas que salieron de documentos posteriores.
+    const revealedCount = await revealPendingProposals(client.id);
     return {
       clientId: client.id,
       clientName: client.name,
       searchedAt,
-      newCount: dataset.recommendations.filter((item) => item.clientId === client.id && item.isNew).length,
+      newCount: revealedCount > 0
+        ? revealedCount
+        : dataset.recommendations.filter((item) => item.clientId === client.id && item.isNew).length,
+      revealedCount,
     };
   });
 }

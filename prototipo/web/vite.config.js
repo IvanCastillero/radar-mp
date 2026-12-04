@@ -21,6 +21,7 @@ export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, rootDir, "VITE_");
   const datasetMode = process.env.VITE_RADAR_DATASET || env.VITE_RADAR_DATASET;
   const usesSession = datasetMode === "session";
+  const singleFile = (process.env.VITE_RADAR_SINGLE_FILE || env.VITE_RADAR_SINGLE_FILE) === "true";
 
   return {
     plugins: [
@@ -36,7 +37,17 @@ export default defineConfig(({ command, mode }) => {
     // `global` de Node; en el navegador se apunta a globalThis.
     define: { global: "globalThis" },
     // rc-menu (antd 3) llama a require() dentro de un módulo ES; sin esto, el build no arranca.
-    build: { commonjsOptions: { transformMixedEsModules: true } },
+    build: {
+      commonjsOptions: { transformMixedEsModules: true },
+      // HTML compartible (VITE_RADAR_SINGLE_FILE=true): un solo archivo de JS y CSS, sin cargas
+      // diferidas e imágenes embebidas, para pegarlos dentro del HTML con build/single-file-html.mjs.
+      ...(singleFile ? {
+        assetsInlineLimit: 100_000_000,
+        cssCodeSplit: false,
+        rollupOptions: { output: { inlineDynamicImports: true } },
+      } : {}),
+    },
+    ...(singleFile ? { base: "./" } : {}),
     resolve: {
       alias: [
         { find: /^(views|components|api|helpers|hooks|assets)\//, replacement: `${srcDir}/$1/` },
