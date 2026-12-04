@@ -19,7 +19,9 @@ const BLOCKING_PATTERNS = [
     rule: "dirección IP",
     test: (value) => (value.match(/\b\d{1,3}(\.\d{1,3}){3}\b/g) || []).some((match) => {
       const octets = match.split(".").map(Number);
-      return [10, 172, 192, 198, 203].includes(octets[0]) || octets.some((octet) => octet >= 100);
+      // Las versiones empiezan con números chicos (11.5.9.0, 12.3.0.310); una IP, con un prefijo de red
+      // o con un primer octeto de 30 o más.
+      return octets.every((octet) => octet <= 255) && ([10, 172, 192, 198, 203].includes(octets[0]) || octets[0] >= 30);
     }),
   },
   { rule: "teléfono", pattern: /(\+\d{1,3}[\s-]?)?\b\d{3,4}[\s-]\d{4}\b/ },
