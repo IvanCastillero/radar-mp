@@ -5,7 +5,7 @@
 //   node validar-sesion.mjs <session.json> [--nombres <archivo>] [--validador <ruta>]
 //                           [--copiar-al-portal] [--reemplazar] [--ficticio]
 //
-// --ficticio exige "fictitious": true (conjuntos por SDL de la versión 5.2 del portal).
+// --ficticio exige "fictitious": true (conjuntos por SDL). Siempre se exige el país y el esquema 6.
 // --copiar-al-portal copia el archivo a prototipo/web/src/api/mocks/radar-mp/fixtures/session.json
 // (fuera de git). Si ya existe, solo lo reemplaza con --reemplazar.
 

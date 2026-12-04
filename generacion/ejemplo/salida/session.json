@@ -1,4 +1,5 @@
 {
+  "schemaVersion": 6,
   "generatedAt": "2026-11-12T15:00:00.000Z",
   "criterion": "Criterio de prioridad (provisional): Alta, producto fuera de soporte, falla recurrente en bitácoras, riesgo de pérdida de datos o hallazgo repetido sin atender. Media, capacidad al límite, vencimiento próximo, pendiente abierto en bitácora u otro hallazgo del preventivo. Baja, mejora sugerida.",
   "sdl": {
@@ -10,6 +11,17 @@
       "name": "Cliente Alfa",
       "segment": "Value",
       "country": "PA",
+      "services": [
+        {
+          "product": "Windows Server",
+          "mp": {
+            "version": "2012 R2",
+            "date": "2026-10-20",
+            "reference": "MP-ALFA-2026-10"
+          },
+          "log": null
+        }
+      ],
       "lastSearchAt": "2026-11-12T15:00:00.000Z"
     },
     {
@@ -17,6 +29,7 @@
       "name": "Cliente Beta",
       "segment": "Value",
       "country": "CR",
+      "services": [],
       "lastSearchAt": "2026-11-12T15:00:00.000Z"
     },
     {
@@ -24,6 +37,7 @@
       "name": "Cliente Gamma",
       "segment": "Value",
       "country": "PA",
+      "services": [],
       "lastSearchAt": "2026-11-12T15:00:00.000Z"
     }
   ],
@@ -33,6 +47,7 @@
       "clientId": "c1",
       "priority": "high",
       "priorityReason": "Producto fuera de soporte",
+      "product": "Windows Server",
       "text": "Actualizar el sistema operativo de los servidores de base de datos a una versión con soporte vigente.",
       "risk": "Si no se actúa, una falla no tendrá parche del fabricante y pueden repetirse reinicios inesperados como el de septiembre.",
       "isNew": false,
@@ -64,6 +79,7 @@
       "clientId": "c1",
       "priority": "high",
       "priorityReason": "Falla recurrente en bitácoras",
+      "product": "Servidor de aplicaciones",
       "text": "Ampliar el volumen de registros del servidor de aplicaciones y activar la rotación automática de registros.",
       "risk": "Si no se actúa, el volumen se llenará de nuevo y el servicio se detendrá como en los dos incidentes de octubre.",
       "isNew": true,
@@ -95,6 +111,7 @@
       "clientId": "c1",
       "priority": "high",
       "priorityReason": "Riesgo de pérdida de datos",
+      "product": "Base de datos",
       "text": "Corregir la configuración de los respaldos nocturnos de la base de datos y verificar una restauración completa.",
       "risk": "Si no se actúa, una falla de la base de datos en una noche sin respaldo dejará al cliente sin una copia reciente para recuperarse.",
       "isNew": false,
@@ -121,6 +138,7 @@
       "clientId": "c1",
       "priority": "high",
       "priorityReason": "Hallazgo repetido sin atender",
+      "product": "Switches de núcleo",
       "text": "Actualizar el firmware de los switches de núcleo a la versión vigente del fabricante.",
       "risk": "Si no se actúa, la red seguirá expuesta a errores ya corregidos por el fabricante, un hallazgo que se repite desde junio.",
       "isNew": false,
@@ -147,6 +165,7 @@
       "clientId": "c1",
       "priority": "medium",
       "priorityReason": "Vencimiento próximo",
+      "product": "Portal de clientes",
       "text": "Renovar el certificado digital del portal de clientes antes de su vencimiento en diciembre.",
       "risk": "Si no se actúa, los navegadores mostrarán el portal como no seguro y los usuarios del cliente no podrán entrar.",
       "isNew": true,
@@ -163,6 +182,7 @@
       "clientId": "c1",
       "priority": "low",
       "priorityReason": "Mejora repetida sin atender",
+      "product": "Plataforma de aplicaciones",
       "text": "Documentar el procedimiento de reinicio ordenado de la plataforma.",
       "risk": "Si no se actúa, cada reinicio dependerá de la memoria de quien lo haga y tomará más tiempo recuperar el servicio.",
       "isNew": true,
@@ -189,6 +209,7 @@
       "clientId": "c2",
       "priority": "medium",
       "priorityReason": "Capacidad al límite",
+      "product": "Arreglo de discos",
       "text": "Ampliar la capacidad del arreglo de discos principal antes del cierre de año.",
       "risk": "Si no se actúa, al ritmo de crecimiento actual el arreglo se llenará en unos cuatro meses y las aplicaciones no podrán escribir datos.",
       "isNew": true,
@@ -210,6 +231,7 @@
       "clientId": "c2",
       "priority": "medium",
       "priorityReason": "Hallazgo confirmado por incidente",
+      "product": "Servidores de virtualización",
       "text": "Actualizar el firmware del controlador de red de los servidores de virtualización a la versión vigente.",
       "risk": "Si no se actúa, el error conocido de esa versión puede volver a cortar el enlace de red como en el incidente de agosto.",
       "isNew": true,
@@ -236,6 +258,7 @@
       "clientId": "c2",
       "priority": "medium",
       "priorityReason": "Vencimiento próximo",
+      "product": "Antivirus de servidores",
       "text": "Renovar las licencias del antivirus de servidores antes de su vencimiento en diciembre.",
       "risk": "Si no se actúa, los servidores dejarán de recibir firmas nuevas y quedarán expuestos a amenazas recientes.",
       "isNew": true,
@@ -252,6 +275,7 @@
       "clientId": "c2",
       "priority": "medium",
       "priorityReason": "Pendiente abierto en bitácora",
+      "product": "Directorio de usuarios",
       "text": "Documentar el procedimiento de alta de usuarios en el directorio y cerrar la solicitud pendiente.",
       "risk": "Si no se actúa, las altas seguirán haciéndose sin un procedimiento común y aumentará el riesgo de permisos mal asignados.",
       "isNew": true,
@@ -268,6 +292,7 @@
       "clientId": "c2",
       "priority": "low",
       "priorityReason": "Mejora sugerida",
+      "product": "Arreglo de discos",
       "text": "Configurar alertas automáticas de capacidad del arreglo de discos.",
       "risk": "Si no se actúa, el aumento de uso solo se detectará en el siguiente preventivo, cuando quede menos margen para reaccionar.",
       "isNew": true,
@@ -284,6 +309,7 @@
       "clientId": "c3",
       "priority": "high",
       "priorityReason": "Producto fuera de soporte",
+      "product": "Seguridad perimetral",
       "text": "Migrar los equipos de seguridad perimetral a una versión de firmware con soporte antes de marzo de 2027.",
       "risk": "Si no se actúa, el perímetro de la red dejará de recibir correcciones de seguridad del fabricante.",
       "isNew": true,
@@ -300,6 +326,7 @@
       "clientId": "c3",
       "priority": "medium",
       "priorityReason": "Hallazgo del preventivo",
+      "product": "UPS del centro de datos",
       "text": "Reemplazar las baterías del sistema de alimentación ininterrumpida del centro de datos.",
       "risk": "Si no se actúa, un corte eléctrico de más de unos minutos apagará los equipos sin un cierre ordenado.",
       "isNew": true,
@@ -316,6 +343,7 @@
       "clientId": "c3",
       "priority": "medium",
       "priorityReason": "Hallazgo del preventivo",
+      "product": "Red de invitados",
       "text": "Separar la red de invitados de la red administrativa en segmentos distintos.",
       "risk": "Si no se actúa, un equipo de un visitante podrá llegar a los sistemas administrativos del cliente.",
       "isNew": true,

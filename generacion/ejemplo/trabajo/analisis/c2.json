@@ -2,23 +2,58 @@
   "clientId": "c2",
   "analyzedAt": "2026-11-12T15:00:00.000Z",
   "sourcesRead": [
-    { "type": "MP", "reference": "MP-BETA-2026-07", "date": "2026-07-09", "file": "MP_MP-BETA-2026-07.md" },
-    { "type": "MP", "reference": "MP-BETA-2026-09", "date": "2026-09-24", "file": "MP_MP-BETA-2026-09.md" },
-    { "type": "IN", "reference": "IN-000610", "date": "2026-08-14", "file": "IN_incidentes-2026.csv" },
-    { "type": "SR", "reference": "SR-000950", "date": "2026-08-02", "file": "SR_solicitudes-2026.csv" },
-    { "type": "SR", "reference": "SR-000972", "date": "2026-09-30", "file": "SR_solicitudes-2026.csv" }
+    {
+      "type": "MP",
+      "reference": "MP-BETA-2026-07",
+      "date": "2026-07-09",
+      "file": "MP_MP-BETA-2026-07.md"
+    },
+    {
+      "type": "MP",
+      "reference": "MP-BETA-2026-09",
+      "date": "2026-09-24",
+      "file": "MP_MP-BETA-2026-09.md"
+    },
+    {
+      "type": "IN",
+      "reference": "IN-000610",
+      "date": "2026-08-14",
+      "file": "IN_incidentes-2026.csv"
+    },
+    {
+      "type": "SR",
+      "reference": "SR-000950",
+      "date": "2026-08-02",
+      "file": "SR_solicitudes-2026.csv"
+    },
+    {
+      "type": "SR",
+      "reference": "SR-000972",
+      "date": "2026-09-30",
+      "file": "SR_solicitudes-2026.csv"
+    }
   ],
   "unreadable": [],
+  "services": [],
   "proposals": [
     {
       "key": "capacidad-arreglo-discos",
       "priority": "medium",
       "priorityReason": "Capacidad al límite",
+      "product": "Arreglo de discos",
       "text": "Ampliar la capacidad del arreglo de discos principal antes del cierre de año.",
       "risk": "Si no se actúa, al ritmo de crecimiento actual el arreglo se llenará en unos cuatro meses y las aplicaciones no podrán escribir datos.",
       "sources": [
-        { "type": "MP", "reference": "MP-BETA-2026-09", "date": "2026-09-24" },
-        { "type": "MP", "reference": "MP-BETA-2026-07", "date": "2026-07-09" }
+        {
+          "type": "MP",
+          "reference": "MP-BETA-2026-09",
+          "date": "2026-09-24"
+        },
+        {
+          "type": "MP",
+          "reference": "MP-BETA-2026-07",
+          "date": "2026-07-09"
+        }
       ],
       "previousId": null
     },
@@ -26,12 +61,25 @@
       "key": "firmware-controlador-red",
       "priority": "medium",
       "priorityReason": "Hallazgo confirmado por incidente",
+      "product": "Servidores de virtualización",
       "text": "Actualizar el firmware del controlador de red de los servidores de virtualización a la versión vigente.",
       "risk": "Si no se actúa, el error conocido de esa versión puede volver a cortar el enlace de red como en el incidente de agosto.",
       "sources": [
-        { "type": "MP", "reference": "MP-BETA-2026-09", "date": "2026-09-24" },
-        { "type": "IN", "reference": "IN-000610", "date": "2026-08-14" },
-        { "type": "MP", "reference": "MP-BETA-2026-07", "date": "2026-07-09" }
+        {
+          "type": "MP",
+          "reference": "MP-BETA-2026-09",
+          "date": "2026-09-24"
+        },
+        {
+          "type": "IN",
+          "reference": "IN-000610",
+          "date": "2026-08-14"
+        },
+        {
+          "type": "MP",
+          "reference": "MP-BETA-2026-07",
+          "date": "2026-07-09"
+        }
       ],
       "previousId": null
     },
@@ -39,10 +87,15 @@
       "key": "licencias-antivirus",
       "priority": "medium",
       "priorityReason": "Vencimiento próximo",
+      "product": "Antivirus de servidores",
       "text": "Renovar las licencias del antivirus de servidores antes de su vencimiento en diciembre.",
       "risk": "Si no se actúa, los servidores dejarán de recibir firmas nuevas y quedarán expuestos a amenazas recientes.",
       "sources": [
-        { "type": "MP", "reference": "MP-BETA-2026-09", "date": "2026-09-24" }
+        {
+          "type": "MP",
+          "reference": "MP-BETA-2026-09",
+          "date": "2026-09-24"
+        }
       ],
       "previousId": null
     },
@@ -50,10 +103,15 @@
       "key": "documentar-alta-usuarios",
       "priority": "medium",
       "priorityReason": "Pendiente abierto en bitácora",
+      "product": "Directorio de usuarios",
       "text": "Documentar el procedimiento de alta de usuarios en el directorio y cerrar la solicitud pendiente.",
       "risk": "Si no se actúa, las altas seguirán haciéndose sin un procedimiento común y aumentará el riesgo de permisos mal asignados.",
       "sources": [
-        { "type": "SR", "reference": "SR-000972", "date": "2026-09-30" }
+        {
+          "type": "SR",
+          "reference": "SR-000972",
+          "date": "2026-09-30"
+        }
       ],
       "previousId": null
     },
@@ -61,10 +119,15 @@
       "key": "alertas-capacidad",
       "priority": "low",
       "priorityReason": "Mejora sugerida",
+      "product": "Arreglo de discos",
       "text": "Configurar alertas automáticas de capacidad del arreglo de discos.",
       "risk": "Si no se actúa, el aumento de uso solo se detectará en el siguiente preventivo, cuando quede menos margen para reaccionar.",
       "sources": [
-        { "type": "MP", "reference": "MP-BETA-2026-09", "date": "2026-09-24" }
+        {
+          "type": "MP",
+          "reference": "MP-BETA-2026-09",
+          "date": "2026-09-24"
+        }
       ],
       "previousId": null
     }

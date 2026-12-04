@@ -24,6 +24,10 @@ Aplicar en orden; la primera que se cumple da la prioridad y la razón.
 Notas:
 
 - Si una propuesta cumple reglas de dos niveles, gana la más alta.
+- Casos que se confunden:
+  - Si el informe pide dos cosas en una sola acción (por ejemplo, «ampliar el filesystem y definir la depuración automática»), es una sola propuesta, no dos.
+  - Memoria o disco altos en un nodo que funciona es «Capacidad al límite», aunque sea el nodo de contingencia. «Componente crítico sin redundancia» es solo cuando falta la redundancia o está caída.
+  - Un certificado ya vencido que no se usa y solo hay que eliminar es «Mejora sugerida». «Vencimiento próximo» es para lo que vence en los próximos 90 días y está en uso.
 - Ante la duda entre dos niveles, elegir el más alto y decirlo en el resumen de cierre para que la persona responsable lo revise.
 - `priorityReason` es corta (hasta 6 palabras), sin punto final. Usar las razones de la tabla tal cual: el portal deduce la categoría de costo a partir de ellas si falta `riskCategory`. Si ninguna describe bien el caso, usar una frase equivalente y avisarlo en el cierre.
 - `riskCategory` es la clave de la calculadora del costo de no actuar (versión 5.2 del portal, `proto/03-spec.md`, sección C3.3). Va siempre con la razón de su fila. Si se cambia la tabla, revisar que siga coincidiendo con esa sección.

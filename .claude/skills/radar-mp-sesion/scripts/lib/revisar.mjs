@@ -42,6 +42,79 @@ const CHECKED_FIELDS = ["text", "risk", "priorityReason"];
 // Si la lista cambia (PA-V03), cambia también en radar-mp-propuestas/scripts/inventariar.mjs.
 export const COUNTRY_CODES = ["CR", "DO", "GT", "HN", "NI", "PA", "SV"];
 
+const LOG_TYPES = ["SR", "CR"];
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const normalizeProduct = (value) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
+const textBetween = (value, min, max) => typeof value === "string" && value.trim().length >= min && value.trim().length <= max;
+const isValidDate = (value) => typeof value === "string" && DATE_ONLY.test(value)
+  && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+
+function reviewReading(reading, path, withType) {
+  if (reading === null) {
+    return [];
+  }
+  const errors = [];
+  if (typeof reading !== "object") {
+    return [`${path}: debe ser null o un objeto`];
+  }
+  const allowed = withType ? ["type", "version", "date", "reference"] : ["version", "date", "reference"];
+  Object.keys(reading).filter((key) => !allowed.includes(key)).forEach((key) => errors.push(`${path}.${key}: campo no previsto`));
+  if (withType && !LOG_TYPES.includes(reading.type)) {
+    errors.push(`${path}.type: debe ser SR o CR`);
+  }
+  if (!textBetween(reading.version, 1, 40)) {
+    errors.push(`${path}.version: de 1 a 40 caracteres`);
+  }
+  if (!isValidDate(reading.date)) {
+    errors.push(`${path}.date: debe ser una fecha válida aaaa-mm-dd`);
+  }
+  if (!textBetween(reading.reference, 1, Infinity)) {
+    errors.push(`${path}.reference: texto no vacío`);
+  }
+  return errors;
+}
+
+/**
+ * Revisa los campos del esquema 6: product en cada propuesta y el inventario de servicios de cada
+ * cliente. Es la misma regla del validador del portal, para detectarla aunque el validador sea anterior.
+ * @param {object} dataset Conjunto con la forma de la sección 3.2 y la sección 14 de la spec.
+ * @returns {string[]} Errores con la ruta del campo, sin repetir valores.
+ */
+export function reviewSchemaV6(dataset) {
+  const errors = [];
+  (dataset.recommendations || []).forEach((item, index) => {
+    if (!textBetween(item.product, 2, 60)) {
+      errors.push(`recommendations[${index}].product: obligatorio, de 2 a 60 caracteres`);
+    }
+  });
+  (dataset.clients || []).forEach((client, index) => {
+    const path = `clients[${index}].services`;
+    if (!Array.isArray(client.services)) {
+      errors.push(`${path}: obligatorio (puede ser una lista vacía)`);
+      return;
+    }
+    const seen = new Set();
+    client.services.forEach((service, serviceIndex) => {
+      const servicePath = `${path}[${serviceIndex}]`;
+      Object.keys(service).filter((key) => !["product", "mp", "log"].includes(key))
+        .forEach((key) => errors.push(`${servicePath}.${key}: campo no previsto`));
+      if (!textBetween(service.product, 2, 60)) {
+        errors.push(`${servicePath}.product: de 2 a 60 caracteres`);
+      } else if (seen.has(normalizeProduct(service.product))) {
+        errors.push(`${servicePath}.product: producto repetido en el cliente`);
+      } else {
+        seen.add(normalizeProduct(service.product));
+      }
+      if (!service.mp && !service.log) {
+        errors.push(`${servicePath}: necesita al menos una lectura (mp o log)`);
+      }
+      errors.push(...reviewReading(service.mp ?? null, `${servicePath}.mp`, false));
+      errors.push(...reviewReading(service.log ?? null, `${servicePath}.log`, true));
+    });
+  });
+  return errors;
+}
+
 /**
  * Revisa que cada cliente traiga un país de la lista. Es obligatorio en lo que producen los skills.
  * @param {object} dataset Conjunto con la forma de la sección 3.2.
@@ -136,11 +209,12 @@ export async function validateWithPortal(dataset, validatorPath = PORTAL_VALIDAT
  */
 export async function runChecks(dataset, { names = [], validatorPath, validatorOptions = {} } = {}) {
   const { errors: textErrors, warnings } = reviewText(dataset, names);
-  const errors = [...textErrors, ...reviewCountries(dataset)];
+  const errors = [...textErrors, ...reviewCountries(dataset), ...reviewSchemaV6(dataset)];
   warnings.forEach((warning) => console.error(`AVISO: ${warning}`));
   errors.forEach((error) => console.error(`ERROR: ${error}`));
   // requireCountry: versión 5.5. Un validador anterior ignora la opción; reviewCountries cubre ese caso.
-  const options = { requireCountry: true, ...validatorOptions };
+  // requireSchemaVersion: versión 6. Un validador anterior también la ignora; reviewSchemaV6 la cubre.
+  const options = { requireCountry: true, requireSchemaVersion: 6, ...validatorOptions };
   const validationError = await validateWithPortal(dataset, validatorPath || PORTAL_VALIDATOR, options);
   if (validationError) {
     console.error(`ERROR de formato (validate-dataset.js): ${validationError}`);

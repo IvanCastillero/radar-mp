@@ -19,6 +19,8 @@ import { PROJECT_ROOT, readNames, runChecks, summarize } from "./lib/revisar.mjs
 
 const CRITERION_FILE = resolve(PROJECT_ROOT, ".claude/skills/radar-mp-propuestas/references/criterio.md");
 const DEFAULT_SDL = "SDL de prueba";
+// Esquema 6 del portal (proto/03-spec.md, sección 14): product en cada propuesta y services en cada cliente.
+const SCHEMA_VERSION = 6;
 
 function fail(message) {
   console.error(`ERROR: ${message}`);
@@ -45,6 +47,29 @@ function clientFields(client) {
     ...(client.country !== undefined ? { country: client.country } : {}),
     ...(client.hourlyCost !== undefined ? { hourlyCost: client.hourlyCost } : {}),
   };
+}
+
+/**
+ * Inventario de servicios del cliente (esquema 6): solo los campos del contrato, en el orden del
+ * análisis. Las reglas (lecturas, fechas, repetidos) las revisa runChecks.
+ */
+function serviceFields(services) {
+  const reading = (value, withType) => {
+    if (!value) {
+      return null;
+    }
+    return {
+      ...(withType ? { type: value.type } : {}),
+      version: value.version,
+      date: value.date,
+      reference: value.reference,
+    };
+  };
+  return services.map((service) => ({
+    product: service.product,
+    mp: reading(service.mp, false),
+    log: reading(service.log, true),
+  }));
 }
 
 /** Toma el texto del bloque de código de la sección «Texto de `criterion`». */
@@ -135,6 +160,7 @@ function buildRecommendations(clientId, analysis, previous, usedIds) {
       priority: proposal.priority,
       priorityReason: proposal.priorityReason,
       ...(proposal.riskCategory ? { riskCategory: proposal.riskCategory } : {}),
+      product: proposal.product,
       text: proposal.text,
       risk: proposal.risk,
       isNew: hasPreviousSearch ? !proposal.previousId : true,
@@ -177,18 +203,26 @@ async function main() {
     const previousClient = previous?.clients?.find((item) => item.id === client.id);
     const analysis = analyses.get(client.id);
     if (analysis) {
+      if (!Array.isArray(analysis.services)) {
+        fail(`El análisis de ${client.id} no trae services (esquema 6). Si ningún documento dice versiones, va una lista vacía.`);
+      }
       recommendations.push(...buildRecommendations(client.id, analysis, previous, usedIds));
-      return { ...clientFields(client), lastSearchAt: generatedAt };
+      return { ...clientFields(client), services: serviceFields(analysis.services), lastSearchAt: generatedAt };
     }
     // Cliente sin análisis en esta corrida: conserva lo que tenía en la sesión anterior.
     console.error(`AVISO: el cliente ${client.id} no tiene análisis en esta corrida; se conserva lo de la sesión anterior`);
     const kept = (previous?.recommendations || []).filter((item) => item.clientId === client.id);
     kept.forEach((item) => usedIds.add(item.id));
     recommendations.push(...kept);
-    return { ...clientFields(client), lastSearchAt: previousClient?.lastSearchAt ?? null };
+    return {
+      ...clientFields(client),
+      services: serviceFields(previousClient?.services || []),
+      lastSearchAt: previousClient?.lastSearchAt ?? null,
+    };
   });
 
   const dataset = {
+    schemaVersion: SCHEMA_VERSION,
     ...(values.ficticio ? { fictitious: true } : {}),
     generatedAt,
     criterion: readCriterion(),
