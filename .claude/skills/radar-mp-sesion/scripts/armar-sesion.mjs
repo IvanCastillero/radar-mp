@@ -4,17 +4,23 @@
 // Uso:
 //   node armar-sesion.mjs --corrida <carpeta> [--anterior <session.json>] [--sdl "<nombre>"]
 //                         [--nombres <archivo>] [--fecha <ISO 8601>] [--validador <ruta>]
+//                         [--supuestos <archivo>] [--ficticio] [--salida <archivo>]
 //
+// --supuestos agrega costAssumptions (tabla de la calculadora) tomada de un JSON que la tenga en la raíz
+// o en el campo costAssumptions. --ficticio marca el conjunto con "fictitious": true y exige esa marca
+// al validar (conjuntos por SDL de la versión 5.2 del portal).
 // Lee <corrida>/entrada/clientes.json y <corrida>/trabajo/analisis/*.json.
 // Escribe <corrida>/salida/session.json solo si pasa la revisión de datos personales y el validador del portal.
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { PROJECT_ROOT, readNames, runChecks, summarize } from "./lib/revisar.mjs";
 
 const CRITERION_FILE = resolve(PROJECT_ROOT, ".claude/skills/radar-mp-propuestas/references/criterio.md");
 const DEFAULT_SDL = "SDL de prueba";
+// Esquema 6 del portal (proto/03-spec.md, sección 14): product en cada propuesta y services en cada cliente.
+const SCHEMA_VERSION = 6;
 
 function fail(message) {
   console.error(`ERROR: ${message}`);
@@ -28,6 +34,43 @@ const readJson = (path, label) => {
     return fail(`${label} no existe o no es un JSON válido: ${path}`);
   }
 };
+
+/**
+ * Campos del cliente que pasan al portal. country es obligatorio desde la versión 5.5 (lo revisa
+ * runChecks); hourlyCost es opcional (calculadora de la versión 5.2).
+ */
+function clientFields(client) {
+  return {
+    id: client.id,
+    name: client.name,
+    segment: client.segment,
+    ...(client.country !== undefined ? { country: client.country } : {}),
+    ...(client.hourlyCost !== undefined ? { hourlyCost: client.hourlyCost } : {}),
+  };
+}
+
+/**
+ * Inventario de servicios del cliente (esquema 6): solo los campos del contrato, en el orden del
+ * análisis. Las reglas (lecturas, fechas, repetidos) las revisa runChecks.
+ */
+function serviceFields(services) {
+  const reading = (value, withType) => {
+    if (!value) {
+      return null;
+    }
+    return {
+      ...(withType ? { type: value.type } : {}),
+      version: value.version,
+      date: value.date,
+      reference: value.reference,
+    };
+  };
+  return services.map((service) => ({
+    product: service.product,
+    mp: reading(service.mp, false),
+    log: reading(service.log, true),
+  }));
+}
 
 /** Toma el texto del bloque de código de la sección «Texto de `criterion`». */
 function readCriterion() {
@@ -116,6 +159,8 @@ function buildRecommendations(clientId, analysis, previous, usedIds) {
       clientId,
       priority: proposal.priority,
       priorityReason: proposal.priorityReason,
+      ...(proposal.riskCategory ? { riskCategory: proposal.riskCategory } : {}),
+      product: proposal.product,
       text: proposal.text,
       risk: proposal.risk,
       isNew: hasPreviousSearch ? !proposal.previousId : true,
@@ -133,6 +178,9 @@ async function main() {
       nombres: { type: "string" },
       fecha: { type: "string" },
       validador: { type: "string" },
+      supuestos: { type: "string" },
+      ficticio: { type: "boolean", default: false },
+      salida: { type: "string" },
     },
   });
   if (!values.corrida) {
@@ -155,33 +203,49 @@ async function main() {
     const previousClient = previous?.clients?.find((item) => item.id === client.id);
     const analysis = analyses.get(client.id);
     if (analysis) {
+      if (!Array.isArray(analysis.services)) {
+        fail(`El análisis de ${client.id} no trae services (esquema 6). Si ningún documento dice versiones, va una lista vacía.`);
+      }
       recommendations.push(...buildRecommendations(client.id, analysis, previous, usedIds));
-      return { id: client.id, name: client.name, segment: client.segment, lastSearchAt: generatedAt };
+      return { ...clientFields(client), services: serviceFields(analysis.services), lastSearchAt: generatedAt };
     }
     // Cliente sin análisis en esta corrida: conserva lo que tenía en la sesión anterior.
     console.error(`AVISO: el cliente ${client.id} no tiene análisis en esta corrida; se conserva lo de la sesión anterior`);
     const kept = (previous?.recommendations || []).filter((item) => item.clientId === client.id);
     kept.forEach((item) => usedIds.add(item.id));
     recommendations.push(...kept);
-    return { id: client.id, name: client.name, segment: client.segment, lastSearchAt: previousClient?.lastSearchAt ?? null };
+    return {
+      ...clientFields(client),
+      services: serviceFields(previousClient?.services || []),
+      lastSearchAt: previousClient?.lastSearchAt ?? null,
+    };
   });
 
   const dataset = {
+    schemaVersion: SCHEMA_VERSION,
+    ...(values.ficticio ? { fictitious: true } : {}),
     generatedAt,
     criterion: readCriterion(),
     sdl: { displayName: values.sdl },
     clients: outputClients,
     recommendations,
   };
+  if (values.supuestos) {
+    const source = readJson(values.supuestos, "El archivo de supuestos");
+    dataset.costAssumptions = source.costAssumptions ?? source;
+  }
 
-  const ok = await runChecks(dataset, { names: readNames(values.nombres), validatorPath: values.validador });
+  const ok = await runChecks(dataset, {
+    names: readNames(values.nombres),
+    validatorPath: values.validador,
+    validatorOptions: { requireFictitious: values.ficticio },
+  });
   if (!ok) {
     fail("No se escribió session.json. Corregir los análisis y volver a armar.");
   }
 
-  const outputDir = join(runDir, "salida");
-  mkdirSync(outputDir, { recursive: true });
-  const outputPath = join(outputDir, "session.json");
+  const outputPath = values.salida ? resolve(values.salida) : join(runDir, "salida", "session.json");
+  mkdirSync(dirname(outputPath), { recursive: true });
   writeFileSync(outputPath, `${JSON.stringify(dataset, null, 2)}\n`);
   console.error(`Escrito ${outputPath}`);
   console.table(summarize(dataset));

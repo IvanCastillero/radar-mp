@@ -1,6 +1,7 @@
 # Informe de mantenimiento preventivo
 
 Cliente: Cliente Alfa
+País: Panamá
 Fecha: 2026-10-20
 Ingeniero responsable: Ing. Laura Inventada (laura.inventada@ejemplo.test)
 

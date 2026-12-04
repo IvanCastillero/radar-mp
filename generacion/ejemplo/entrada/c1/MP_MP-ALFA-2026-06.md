@@ -1,6 +1,7 @@
 # Informe de mantenimiento preventivo
 
 Cliente: Cliente Alfa
+País: Panamá
 Fecha: 2026-06-16
 Ingeniero responsable: Ing. Carlos Ficticio (carlos.ficticio@ejemplo.test)
 Contacto del cliente: Ana Prueba, tel. 6000-1234

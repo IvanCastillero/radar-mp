@@ -23,17 +23,25 @@ Preguntar a la persona responsable, si no lo dijo:
 node .claude/skills/radar-mp-sesion/scripts/armar-sesion.mjs --corrida generacion/<corrida> --anterior <session.json anterior> --sdl "<nombre>" --nombres generacion/<corrida>/trabajo/nombres.txt
 ```
 
-`--anterior`, `--sdl` y `--nombres` son opcionales. `--fecha <ISO 8601>` fija `generatedAt` (útil para repetir el ejemplo).
+`--anterior`, `--sdl` y `--nombres` son opcionales. `--fecha <ISO 8601>` fija `generatedAt` (útil para repetir el ejemplo). `--salida <archivo>` cambia la ruta del resultado.
+
+**Conjuntos ficticios por SDL (versión 5.2 del portal).** Agregar `--ficticio`, que marca el conjunto con `"fictitious": true` y exige esa marca al validar, y `--supuestos <archivo>`, que copia la tabla `costAssumptions` de la calculadora. Si el validador de esta carpeta no es el de la 5.2, pasar el de la rama con `--validador <ruta>`. Los conjuntos se nombran `<CÓDIGO>.json`, con el código seudónimo del SDL (10 a 12 caracteres A-Z y 0-9), y van en `prototipo/web/datasets/sdl/` de esa rama. Nunca llevan datos reales.
 
 Qué hace el script:
 
 | Campo | Regla |
 |---|---|
+| `schemaVersion` | Siempre `6` (esquema de la versión 6 del portal, `proto/03-spec.md`, sección 14). |
 | `generatedAt` | Fecha y hora de la corrida. |
 | `criterion` | El texto de `radar-mp-propuestas/references/criterio.md`, tal cual. |
 | `clients[].lastSearchAt` | `generatedAt` en los clientes analizados en esta corrida. Un cliente sin análisis conserva lo que tenía en la sesión anterior (o `null`) y sus propuestas anteriores, y se avisa. |
 | `recommendations[].id` | `previousId` si la propuesta ya existía; si no, el siguiente `<clientId>-rNN` libre. Nunca se reutiliza un id de la sesión anterior para otra propuesta. |
 | `recommendations[].isNew` | `true` si el cliente no tenía búsqueda anterior o si la propuesta no tiene `previousId`; `false` si ya existía. |
+| `clients[].country` | Se copia de `clientes.json`. Obligatorio (versión 5.5). |
+| `clients[].services` | Se copia del análisis (`services`), solo con `product`, `mp` y `log`. Obligatorio; puede ser una lista vacía. Un cliente sin análisis conserva los de la sesión anterior. |
+| `recommendations[].product` | Se copia del análisis. Obligatorio. |
+| `clients[].hourlyCost` | Se copia de `clientes.json` si viene. |
+| `recommendations[].riskCategory` | Se copia del análisis si viene. |
 | Otros campos | Se copian del análisis. Las notas internas (`key`, `sourcesRead`, `unreadable`) no pasan al portal. |
 
 Antes de escribir, el script revisa:
@@ -42,7 +50,9 @@ Antes de escribir, el script revisa:
    - bloquean: correos, IP, teléfonos, tratamiento seguido de nombre («Ing. Pérez»), usuarios de dominio, emojis y los nombres de la lista;
    - avisan: posibles nombres de equipo, números de ticket en el texto y palabras terminadas en «cion» sin tilde.
    El mensaje dice el campo y la regla, nunca el valor encontrado.
-2. **Formato** con `prototipo/web/src/api/mocks/radar-mp/validate-dataset.js`, el mismo validador que usa el portal al cargar.
+2. **País** de cada cliente: tiene que venir y ser un código de la lista de la versión 5.5 (`CR`, `DO`, `GT`, `HN`, `NI`, `PA`, `SV`). Si falta, volver a `radar-mp-propuestas`, paso 2: el país sale de los informes o se pregunta, nunca se supone. Si el país del cliente no está en la lista, no se cambia por otro: se avisa a la persona responsable (PA-V03).
+3. **Esquema 6**: `product` de 2 a 60 caracteres en cada propuesta; en cada servicio, `product` sin repetir en el cliente, al menos una lectura (`mp` o `log`), `log.type` en `SR` o `CR`, fechas válidas y ningún campo de más. Si falla, se corrige el análisis del cliente en `radar-mp-propuestas`.
+4. **Formato** con `prototipo/web/src/api/mocks/radar-mp/validate-dataset.js`, el mismo validador que usa el portal al cargar, con `requireCountry: true` y `requireSchemaVersion: 6`. Con `--ficticio`, también `requireFictitious: true`. El validador de la carpeta principal puede ser anterior: pasar el de la rama vigente con `--validador`.
 
 Si algo bloquea, no escribe `salida/session.json`. Corregir el análisis del cliente (no el JSON final) y volver a armar. Los avisos se revisan a mano y se resuelven o se explican a la persona responsable.
 

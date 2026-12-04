@@ -1,6 +1,7 @@
 # Informe de mantenimiento preventivo
 
 Cliente: Cliente Alfa
+País: Panamá
 Fecha: 2026-08-18
 Ingeniero responsable: Ing. Carlos Ficticio
 

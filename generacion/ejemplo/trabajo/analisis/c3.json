@@ -2,18 +2,29 @@
   "clientId": "c3",
   "analyzedAt": "2026-11-12T15:00:00.000Z",
   "sourcesRead": [
-    { "type": "MP", "reference": "MP-GAMMA-2026-10", "date": "2026-10-07", "file": "MP_MP-GAMMA-2026-10.md" }
+    {
+      "type": "MP",
+      "reference": "MP-GAMMA-2026-10",
+      "date": "2026-10-07",
+      "file": "MP_MP-GAMMA-2026-10.md"
+    }
   ],
   "unreadable": [],
+  "services": [],
   "proposals": [
     {
       "key": "firmware-seguridad-perimetral",
       "priority": "high",
       "priorityReason": "Producto fuera de soporte",
+      "product": "Seguridad perimetral",
       "text": "Migrar los equipos de seguridad perimetral a una versión de firmware con soporte antes de marzo de 2027.",
       "risk": "Si no se actúa, el perímetro de la red dejará de recibir correcciones de seguridad del fabricante.",
       "sources": [
-        { "type": "MP", "reference": "MP-GAMMA-2026-10", "date": "2026-10-07" }
+        {
+          "type": "MP",
+          "reference": "MP-GAMMA-2026-10",
+          "date": "2026-10-07"
+        }
       ],
       "previousId": null
     },
@@ -21,10 +32,15 @@
       "key": "baterias-ups",
       "priority": "medium",
       "priorityReason": "Hallazgo del preventivo",
+      "product": "UPS del centro de datos",
       "text": "Reemplazar las baterías del sistema de alimentación ininterrumpida del centro de datos.",
       "risk": "Si no se actúa, un corte eléctrico de más de unos minutos apagará los equipos sin un cierre ordenado.",
       "sources": [
-        { "type": "MP", "reference": "MP-GAMMA-2026-10", "date": "2026-10-07" }
+        {
+          "type": "MP",
+          "reference": "MP-GAMMA-2026-10",
+          "date": "2026-10-07"
+        }
       ],
       "previousId": null
     },
@@ -32,10 +48,15 @@
       "key": "segmentar-red-invitados",
       "priority": "medium",
       "priorityReason": "Hallazgo del preventivo",
+      "product": "Red de invitados",
       "text": "Separar la red de invitados de la red administrativa en segmentos distintos.",
       "risk": "Si no se actúa, un equipo de un visitante podrá llegar a los sistemas administrativos del cliente.",
       "sources": [
-        { "type": "MP", "reference": "MP-GAMMA-2026-10", "date": "2026-10-07" }
+        {
+          "type": "MP",
+          "reference": "MP-GAMMA-2026-10",
+          "date": "2026-10-07"
+        }
       ],
       "previousId": null
     }
