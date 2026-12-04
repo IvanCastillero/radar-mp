@@ -24,6 +24,20 @@
   color: var(--radar-mp-text);
 }
 
+/* Franja de datos ficticios: texto azul oscuro sobre menta suave (contraste mayor a 4.5:1). */
+.radar-mp-banner.ant-alert {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--radar-mp-mint-soft);
+  color: var(--radar-mp-dark-blue);
+  border-bottom: 1px solid var(--radar-mp-border);
+}
+
+.radar-mp-banner .ant-alert-message {
+  color: var(--radar-mp-dark-blue);
+}
+
 .radar-mp-root {
   background: var(--radar-mp-surface-alt);
   min-height: 100vh;
@@ -154,6 +168,73 @@
   gap: 12px;
   justify-content: space-between;
   margin-bottom: 16px;
+}
+
+/* Barra de búsqueda y filtros (D-V39): una fila; en pantallas angostas los campos pasan a la siguiente. */
+.radar-mp-filter-bar {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  justify-content: flex-start;
+  margin-bottom: 16px;
+}
+
+.radar-mp-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+/* 200 px: «República Dominicana», el nombre de país más largo, se lee completo (sección 14.5). */
+.radar-mp-filter-field .ant-select {
+  min-width: 200px;
+}
+
+.radar-mp-clickable-row {
+  cursor: pointer;
+}
+
+/* Si la tabla de clientes no cabe en la tarjeta, se desplaza dentro de ella en lugar de cortarse. */
+.radar-mp-clients-table .ant-table-content {
+  overflow-x: auto;
+}
+
+.radar-mp-row-actions {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.radar-mp-row-actions .ant-btn-link {
+  height: auto;
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+}
+
+.radar-mp-filter-field .ant-input-affix-wrapper {
+  min-width: 220px;
+}
+
+.radar-mp-filter-label {
+  color: var(--radar-mp-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .radar-mp-filter-field {
+    flex: 1 1 45%;
+  }
+
+  .radar-mp-filter-field .ant-select,
+  .radar-mp-filter-field .ant-input-affix-wrapper {
+    min-width: 0;
+    width: 100%;
+  }
 }
 
 .radar-mp-state {
@@ -349,6 +430,11 @@
   font-size: 14px;
 }
 
+.radar-mp-search__note {
+  color: var(--radar-mp-muted);
+  font-size: 12px;
+}
+
 /* Controles. */
 .radar-mp-root .ant-btn,
 .radar-mp-root .ant-select-selection,
@@ -503,10 +589,6 @@
   margin-left: 0;
 }
 
-.radar-mp-cost-balance:focus {
-  outline: 2px solid var(--radar-mp-blue);
-  outline-offset: 2px;
-}
 
 .radar-mp-evaluation {
   display: flex;
@@ -530,4 +612,62 @@
 .radar-mp-criterion-text {
   margin: 0;
   max-width: 420px;
+}
+
+/* Revisión 5.3: guía y significado de las columnas de la calculadora. */
+.radar-mp-cost-guide {
+  margin: 0;
+  max-width: 460px;
+  padding-left: 20px;
+}
+
+.radar-mp-cost-guide li + li {
+  margin-top: 6px;
+}
+
+.radar-mp-cost-meaning-title {
+  margin: 16px 0 8px;
+}
+
+.radar-mp-cost-meaning {
+  display: grid;
+  gap: 4px 16px;
+  grid-template-columns: max-content 1fr;
+  margin: 0;
+}
+
+.radar-mp-cost-meaning dt {
+  font-weight: 700;
+}
+
+.radar-mp-cost-meaning dd {
+  color: var(--radar-mp-muted);
+  margin: 0;
+}
+
+
+/* Revisión 5.4 (D-C29): el texto se acomoda dentro de su recuadro. */
+.radar-mp-cost-cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.radar-mp-cost-result--stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.radar-mp-cost-result--stacked dd {
+  margin: 0 0 8px;
+}
+
+/* Panel «Estado de los servicios» (14.6): 640 px, y todo el ancho en pantallas angostas. */
+.radar-mp-services-body {
+  overflow-x: auto;
+}
+
+@media (max-width: 768px) {
+  /* El ancho del panel va en línea desde antd; solo !important lo supera. */
+  .radar-mp-services-drawer .ant-drawer-content-wrapper {
+    width: 100% !important;
+  }
 }

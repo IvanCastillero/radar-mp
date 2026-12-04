@@ -5,8 +5,9 @@ import {
   BALANCES,
   RISK_CATEGORY_KEYS,
   calculateCost,
+  formatApproxPercent,
   formatApproxUsd,
-  formatBetweenUsd,
+  formatScenarioUsd,
   formatPair,
   formatRatio,
   formatUsd,
@@ -151,6 +152,33 @@ describe("validateAssumptions", () => {
   });
 });
 
+describe("TC-F1-147: desglose de la pérdida esperada (5.3)", () => {
+  it.each([
+    ["unsupported_product", [10, 20, 30], [1600, 7400, 16400]],
+    ["recurring_failure", [40, 55, 70], [800, 3450, 7700]],
+    ["data_loss", [5, 12.5, 20], [4200, 18300, 38800]],
+  ])("%s: probabilidad e impacto si ocurre", (category, probability, impact) => {
+    const { failure } = calculateCost(assumptionsFor(category, [400, 1200]));
+
+    expect(failure.probability).toEqual(triple(probability));
+    expect(failure.impact).toEqual(triple(impact));
+  });
+
+  it.each(RISK_CATEGORY_KEYS)("%s: probabilidad × impacto da la pérdida esperada a 1 USD o menos", (category) => {
+    const { failure, clientCost } = calculateCost(assumptionsFor(category, [400, 1200]));
+
+    const product = Math.round((failure.probability.central * failure.impact.central) / 100);
+    expect(Math.abs(product - clientCost.central)).toBeLessThanOrEqual(1);
+  });
+
+  it("sin costo por hora no hay impacto, pero sí probabilidad", () => {
+    const { failure } = calculateCost(assumptionsFor("unsupported_product", null));
+
+    expect(failure.impact).toBeNull();
+    expect(failure.probability).toEqual(triple([10, 20, 30]));
+  });
+});
+
 describe("formatos", () => {
   it("TC-F1-55: montos, valor aproximado, rango en palabras, cociente y pares con unidad", () => {
     expect(formatUsd(5232)).toBe("5,232 USD");
@@ -158,7 +186,8 @@ describe("formatos", () => {
     expect([1480, 1663, 850, 99, 0, 10008].map(formatApproxUsd)).toEqual([
       "≈ 1,500 USD", "≈ 1,700 USD", "≈ 850 USD", "≈ 99 USD", "≈ 0 USD", "≈ 10,000 USD",
     ]);
-    expect(formatBetweenUsd({ low: 160, high: 4920 })).toBe("entre 160 y 4,920 USD");
+    expect(formatScenarioUsd({ low: 160, high: 4920 })).toBe("Escenario bajo: 160 USD · alto: 4,920 USD");
+    expect([20, 12.5, 55].map(formatApproxPercent)).toEqual(["≈ 20 %", "≈ 12.5 %", "≈ 55 %"]);
     expect([1.2963, 1.89, 12.4].map(formatRatio)).toEqual(["1.3", "1.9", "12"]);
     expect(formatPair([4, 12], "h")).toBe("4 – 12 h");
     expect(formatPair([10, 30], "%")).toBe("10 – 30 %");

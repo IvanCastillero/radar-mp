@@ -5,6 +5,8 @@ import * as service from "api/services/radar-mp.service.js";
 import CostSummarySection from "views/radar-mp/CostSummarySection.jsx";
 
 vi.mock("api/services/radar-mp.service.js", () => ({
+  isBackendEnabled: vi.fn(() => false),
+  trackEvent: vi.fn(),
   getCostSummary: vi.fn(),
   exportCostSummary: vi.fn(),
 }));

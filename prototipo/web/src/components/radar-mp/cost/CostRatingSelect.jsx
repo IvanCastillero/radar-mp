@@ -39,8 +39,7 @@ function CostRatingSelect({ recommendationId, rating, disabled, onSave, onSaved 
         onSaved(updated);
       }
     } catch (error) {
-      // CA-C17: el modal se cierra y vuelve el valor anterior.
-      setPendingValue(null);
+      // CA-V19: el modal sigue abierto con el texto escrito y el selector conserva el valor anterior.
       notification.error({
         message: (error && error.apiMessage) || TEXT.rating.saveError,
         className: "radar-mp-overlay",

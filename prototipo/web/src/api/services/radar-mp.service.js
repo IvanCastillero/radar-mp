@@ -1,16 +1,24 @@
 import moment from "moment";
 import {
+  InvalidLinkError,
   MockStoreError,
   classifications,
   costAdjustments,
   costRatings,
+  getDatasetMode,
+  revealPendingProposals,
   getScenario,
+  getSdlCode,
   getSearchLatencyMs,
+  getVisitId,
   lastSearches,
   readDataset,
   readDefaultCostAssumptions,
   simulateRequest,
+  trackedEvents,
 } from "api/mocks/radar-mp/mock-store.js";
+import { apiClient } from "api/api-client.js";
+import { ServiceError } from "api/service-error.js";
 import { DatasetValidationError } from "api/mocks/radar-mp/validate-dataset.js";
 import {
   ASSUMPTION_KEYS,
@@ -21,6 +29,7 @@ import {
   normalizeAssumptions,
   validateAssumptions,
 } from "helpers/radar-mp/calculate-cost.js";
+import { pickServiceReading } from "views/radar-mp/helpers.js";
 
 // Este es el único archivo que sabe que los datos son ficticios. En el MVP se
 // reemplaza por llamadas a apiClient (ver radar-mp.endpoints.js).
@@ -30,11 +39,29 @@ const CLASSIFICATION_VALUES = ["pending", "toClient", "toSales", "incorrect", "n
 const REASON_REQUIRED = ["incorrect", "noValue"];
 const REASON_MIN = 5;
 const REASON_MAX = 300;
+const EVENT_RETRY_DELAY_MS = 2000;
+
+// D-V35: quita caracteres de control y de formato (incluidos U+2028 y U+2029) salvo el salto de línea.
+// Debe coincidir con la de prototipo/backend/src/radar-mp.validation.mjs para que un motivo que
+// pasa en pantalla pase también en el backend.
+const REASON_STRIP_PATTERN = /[\p{Cc}\p{Cf}\u2028\u2029]/gu;
+
+// Limpia un motivo antes de medirlo y enviarlo: quita los caracteres no permitidos, normaliza a NFC y recorta.
+function cleanReasonText(reason) {
+  if (typeof reason !== "string") {
+    return "";
+  }
+  return reason.replace(REASON_STRIP_PATTERN, (character) => (character === "\n" ? character : "")).normalize("NFC").trim();
+}
+
+// Texto de 300 caracteres o menos; cualquier otra cosa se guarda como null (D-V33).
+const storedReason = (reason) => (typeof reason === "string" && reason.length <= REASON_MAX ? reason : null);
 
 const MESSAGES = {
   load: "No se pudo cargar la información. Intente de nuevo en unos minutos.",
   clientNotFound: "El cliente no existe.",
   recommendationNotFound: "La recomendación no existe.",
+  invalidLink: "El enlace no es válido.",
   invalidReason: "El motivo debe tener entre 5 y 300 caracteres.",
   invalidClassification: "La clasificación no es válida.",
   invalidDataset: "El archivo de propuestas no tiene el formato esperado.",
@@ -46,30 +73,22 @@ const MESSAGES = {
   notApplicableRate: "Esta propuesta es una mejora y no tiene costo que calificar.",
   invalidRating: "La calificación no es válida.",
   invalidCostReason: "El motivo debe tener entre 10 y 300 caracteres.",
+  // Mismos textos que usan las vistas cuando el service no trae apiMessage.
+  saveClassification: "No se pudo guardar la clasificación. Intente de nuevo.",
+  saveCostRating: "No se pudo guardar la calificación. Intente de nuevo.",
+  saveCostAdjustment: "No se pudieron guardar los ajustes. Intente de nuevo.",
 };
 
 const CSV_HEADER = "row_type,client,recommendation_id,position,priority,classification,reason,classified,total,correct_percentage,to_client,to_sales";
 
-/** Error de service con el estado HTTP y un mensaje en español para mostrar. */
-export class ServiceError extends Error {
-  /**
-   * @param {string} functionName Función del service que falló.
-   * @param {number} status Estado HTTP.
-   * @param {string} apiMessage Texto para el usuario; la vista nunca muestra error.message.
-   * @param {string} [details] Detalle técnico (por ejemplo, el campo inválido); no se muestra en pantalla.
-   */
-  constructor(functionName, status, apiMessage, details) {
-    super(`${functionName} falló con estado ${status}`);
-    this.name = "ServiceError";
-    this.status = status;
-    this.apiMessage = apiMessage;
-    this.details = details;
-  }
-}
+export { ServiceError };
 
 function toServiceError(functionName, error, fallbackMessage) {
   if (error instanceof ServiceError) {
     return error;
+  }
+  if (error instanceof InvalidLinkError) {
+    return new ServiceError(functionName, 404, MESSAGES.invalidLink);
   }
   if (error instanceof DatasetValidationError) {
     return new ServiceError(functionName, 500, MESSAGES.invalidDataset, error.details);
@@ -82,7 +101,9 @@ function toServiceError(functionName, error, fallbackMessage) {
 async function runOperation(functionName, { isRead, latencyMs, errorMessage = MESSAGES.load }, work) {
   try {
     await simulateRequest({ isRead, latencyMs });
-    return work(await readDataset());
+    // await: si work es asíncrona, su rechazo debe pasar por el catch.
+    const result = await work(await readDataset());
+    return result;
   } catch (error) {
     throw toServiceError(functionName, error, errorMessage);
   }
@@ -127,6 +148,14 @@ function sortRecommendations(items) {
   });
 }
 
+// D-V42: la fecha de una propuesta es la de su fuente más reciente. Las fechas son aaaa-mm-dd,
+// así que el máximo por texto coincide con el máximo por fecha.
+function latestSourceDateOf(sources) {
+  return sources.reduce((latest, source) => (
+    source.date !== null && (latest === null || source.date > latest) ? source.date : latest
+  ), null);
+}
+
 function buildRecommendationViews(dataset, clientId) {
   const ofClient = dataset.recommendations.filter((item) => item.clientId === clientId);
   return sortRecommendations(ofClient).map((item, index) => {
@@ -137,9 +166,12 @@ function buildRecommendationViews(dataset, clientId) {
       priority: item.priority,
       priorityReason: item.priorityReason,
       text: item.text,
+      // D-V47: el producto es opcional en la versión 5; vacío se entrega como null.
+      product: typeof item.product === "string" && item.product.trim() !== "" ? item.product.trim() : null,
       risk: item.risk,
       isNew: item.isNew,
       sources: item.sources,
+      latestSourceDate: latestSourceDateOf(item.sources),
       classification,
       reason,
     };
@@ -147,21 +179,180 @@ function buildRecommendationViews(dataset, clientId) {
 }
 
 /**
- * Obtiene el usuario y su rol.
- * @returns {Promise<{ displayName: string, role: ("SDL"|null) }>}
+ * Indica si el portal guarda en el backend de la versión 5 (D-V05, D-V11).
+ * @returns {boolean} true solo con VITE_RADAR_API_URL y en modo sdl.
+ */
+export function isBackendEnabled() {
+  return Boolean(import.meta.env.VITE_RADAR_API_URL) && getDatasetMode() === "sdl";
+}
+
+// Con backend, envía la escritura y deja que su falla suba como ServiceError con el texto de guardado.
+// Sin backend no hace nada. Se llama después de validar y antes de aplicar en memoria (D-V05).
+async function persistRemote(functionName, errorMessage, send) {
+  if (!isBackendEnabled()) {
+    return undefined;
+  }
+  const code = getSdlCode();
+  if (code === null) {
+    throw new ServiceError(functionName, 404, MESSAGES.invalidLink);
+  }
+  try {
+    return await send(code);
+  } catch (error) {
+    throw new ServiceError(functionName, error instanceof ServiceError ? error.status : 500, errorMessage);
+  }
+}
+
+const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+const STORED_ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
+// Base válida para revisar un ajuste guardado: solo trae las diferencias con la tabla (D-V24).
+const VALID_BASE_ASSUMPTIONS = Object.fromEntries(ASSUMPTION_KEYS.map((key) => [key, [0, 1]]));
+
+function isValidStoredAdjustment(adjustment) {
+  if (!isPlainObject(adjustment) || !Object.keys(adjustment).every((key) => ASSUMPTION_KEYS.includes(key))) {
+    return false;
+  }
+  const { errors } = validateAssumptions({ ...VALID_BASE_ASSUMPTIONS, ...adjustment });
+  return Object.keys(adjustment).every((key) => errors[key] === undefined);
+}
+
+// Reemplaza la memoria con lo guardado en el backend (D-V05): el backend es la fuente de las respuestas.
+// Lo guardado puede venir dañado o de otro conjunto, así que se descarta lo que no corresponde (D-V24).
+function applyStoredAnswers(answers, dataset) {
+  const stored = isPlainObject(answers) ? answers : {};
+  const entriesOf = (group, validIds) => (
+    isPlainObject(stored[group])
+      ? Object.entries(stored[group]).filter(([id]) => STORED_ID_PATTERN.test(id) && validIds.has(id))
+      : []
+  );
+  const recommendationIds = new Set(dataset.recommendations.map((item) => item.id));
+  const clientIds = new Set(dataset.clients.map((client) => client.id));
+  classifications.clear();
+  costRatings.clear();
+  costAdjustments.clear();
+  lastSearches.clear();
+  entriesOf("classifications", recommendationIds).forEach(([id, value]) => {
+    if (isPlainObject(value) && CLASSIFICATION_VALUES.includes(value.classification)) {
+      classifications.set(id, { classification: value.classification, reason: storedReason(value.reason) });
+    }
+  });
+  entriesOf("costRatings", recommendationIds).forEach(([id, value]) => {
+    if (isPlainObject(value) && COST_RATING_VALUES.includes(value.rating)) {
+      costRatings.set(id, { rating: value.rating, reason: storedReason(value.reason) });
+    }
+  });
+  entriesOf("costAdjustments", recommendationIds).forEach(([id, value]) => {
+    if (isValidStoredAdjustment(value)) {
+      costAdjustments.set(id, value);
+    }
+  });
+  entriesOf("searches", clientIds).forEach(([id, value]) => {
+    if (typeof value === "string" && !Number.isNaN(Date.parse(value))) {
+      lastSearches.set(id, value);
+    }
+  });
+}
+
+// Campos permitidos por tipo de evento (V3.3 y D-V07): lista cerrada, sin textos libres.
+const EVENT_FIELDS = {
+  site_opened: [],
+  tab_changed: ["tab"],
+  client_opened: ["clientId"],
+  classification_saved: ["recommendationId", "value"],
+  cost_rated: ["recommendationId", "value"],
+  assumptions_adjusted: ["recommendationId", "fields"],
+  search_clicked: ["clientId"],
+  // D-V43: `value` de la búsqueda por nombre es solo "text" o "empty"; el texto escrito nunca viaja.
+  filter_changed: ["tab", "filter", "value"],
+  // D-V53: se abre «Estado de los servicios» de un cliente.
+  services_opened: ["clientId"],
+};
+
+const isEventValue = (value) => (
+  typeof value === "string" || (Array.isArray(value) && value.every((item) => typeof item === "string"))
+);
+
+// Envía el evento sin esperar. Un 429 o una falla de red se reintenta una sola vez a los 2 segundos;
+// si vuelve a fallar se descarta sin aviso (D-V07, D-V28).
+function sendEvent(path, event) {
+  apiClient.post(path, event).catch((error) => {
+    if (error && (error.status === 429 || error.network === true)) {
+      setTimeout(() => {
+        apiClient.post(path, event).catch(() => {});
+      }, EVENT_RETRY_DELAY_MS);
+    }
+  });
+}
+
+/**
+ * Registra un evento de uso (D-V07). Con backend lo envía por POST sin esperar la respuesta; sin
+ * backend lo guarda en una lista en memoria. Descarta los campos no permitidos del tipo y nunca rechaza.
+ * @param {string} type Uno de los tipos de la sección V3.3; otro tipo se ignora.
+ * @param {object} [data] Campos del evento (por ejemplo, { clientId }).
+ * @returns {Promise<void>} Resuelve siempre, sin esperar al backend.
+ */
+export function trackEvent(type, data = {}) {
+  try {
+    if (!Object.prototype.hasOwnProperty.call(EVENT_FIELDS, type)) {
+      return Promise.resolve();
+    }
+    const event = { type, visitId: getVisitId(), occurredAt: new Date().toISOString() };
+    EVENT_FIELDS[type].forEach((field) => {
+      if (data && isEventValue(data[field])) {
+        event[field] = data[field];
+      }
+    });
+    if (!isBackendEnabled()) {
+      trackedEvents.push(event);
+    } else if (getSdlCode() !== null) {
+      sendEvent(`/sdl/${encodeURIComponent(getSdlCode())}/events`, event);
+    }
+  } catch {
+    // Nunca rechaza: la analítica no debe romper la pantalla.
+  }
+  return Promise.resolve();
+}
+
+/**
+ * Obtiene el usuario, su rol y el estado del enlace. En modo sdl el enlace es válido si el código
+ * tiene formato, su archivo existe y pasa la validación; si no, devuelve `role: null` y no carga datos.
+ * @returns {Promise<{ displayName: (string|null), role: ("SDL"|null), sdlCode: (string|null),
+ *   linkStatus: ("valid"|"invalid") }>}
  * @throws {ServiceError} 500 si falla la carga.
  */
 export async function getMe() {
-  return runOperation("getMe", { isRead: true }, (dataset) => ({
-    displayName: dataset.sdl.displayName,
-    role: getScenario() === "denied" ? null : "SDL",
-  }));
+  try {
+    await simulateRequest({ isRead: true });
+    const dataset = await readDataset();
+    if (isBackendEnabled()) {
+      // Después de validar el enlace: un código inválido no genera ninguna petición al backend.
+      try {
+        applyStoredAnswers(await apiClient.get(`/sdl/${encodeURIComponent(getSdlCode())}/answers`), dataset);
+      } catch {
+        throw new ServiceError("getMe", 500, MESSAGES.load);
+      }
+    }
+    return {
+      displayName: dataset.sdl.displayName,
+      role: getScenario() === "denied" ? null : "SDL",
+      sdlCode: getSdlCode(),
+      linkStatus: "valid",
+    };
+  } catch (error) {
+    if (error instanceof InvalidLinkError) {
+      return { displayName: null, role: null, sdlCode: null, linkStatus: "invalid" };
+    }
+    throw toServiceError("getMe", error, MESSAGES.load);
+  }
 }
 
 /**
  * Lista los clientes con sus conteos, ordenados por nombre.
  * @returns {Promise<Array<{ id: string, name: string, segment: string, recommendationCount: number,
- *   highPriorityCount: number, newCount: number, pendingCount: number, lastSearchAt: (string|null) }>>}
+ *   highPriorityCount: number, newCount: number, pendingCount: number, lastSearchAt: (string|null),
+ *   country: (string|null), hasServices: boolean }>>} `hasServices` es true si el conjunto trae `services`
+ *   para el cliente, aunque esté vacía (D-V50).
  * @throws {ServiceError} 500 si falla la carga.
  */
 export async function getClients() {
@@ -172,6 +363,8 @@ export async function getClients() {
         id: client.id,
         name: client.name,
         segment: client.segment,
+        country: client.country || null,
+        hasServices: Array.isArray(client.services),
         recommendationCount: items.length,
         highPriorityCount: items.filter((item) => item.priority === "high").length,
         newCount: items.filter((item) => item.isNew).length,
@@ -206,6 +399,35 @@ export async function getRecommendations(clientId) {
 }
 
 /**
+ * Estado de los servicios de un cliente (D-V50, D-V51): por producto, la versión de la lectura que manda
+ * entre el informe de MP y la bitácora. Solo lectura.
+ * @param {string} clientId Id del cliente.
+ * @returns {Promise<{ clientName: string, services: Array<{ product: string, version: string, updatedAt: string,
+ *   source: { kind: ("mp"|"log"), type: string, reference: string, date: string } }> }>} Ordenados por producto
+ *   en español; lista vacía si el cliente no trae `services`. `type` es «MP», «SR» o «CR».
+ * @throws {ServiceError} 404 si el cliente no existe; 500 si falla la carga.
+ */
+export async function getServices(clientId) {
+  return runOperation("getServices", { isRead: true }, (dataset) => {
+    const client = dataset.clients.find((item) => item.id === clientId);
+    if (!client) {
+      throw new ServiceError("getServices", 404, MESSAGES.clientNotFound);
+    }
+    const services = (client.services || []).map((service) => {
+      const { kind, type, version, date, reference } = pickServiceReading(service);
+      return {
+        product: service.product,
+        version,
+        updatedAt: date,
+        source: { kind, type: kind === "mp" ? "MP" : type, reference, date },
+      };
+    });
+    services.sort((a, b) => a.product.localeCompare(b.product, "es"));
+    return { clientName: client.name, services };
+  });
+}
+
+/**
  * Simulacro de la búsqueda de propuestas (D-10): espera, actualiza en memoria la fecha de la
  * última búsqueda del cliente y cuenta sus propuestas nuevas. No analiza nada ni cambia la lista.
  * @param {string} clientId Id del cliente.
@@ -214,15 +436,30 @@ export async function getRecommendations(clientId) {
  */
 export async function searchProposals(clientId) {
   const options = { isRead: true, latencyMs: getSearchLatencyMs(), errorMessage: MESSAGES.search };
-  return runOperation("searchProposals", options, (dataset) => {
+  return runOperation("searchProposals", options, async (dataset) => {
     const client = findClient(dataset, clientId, "searchProposals");
-    const searchedAt = new Date().toISOString();
+    let searchedAt = new Date().toISOString();
+    // D-V36: con backend la hora la pone el servidor y se usa la que devuelve.
+    const saved = await persistRemote("searchProposals", MESSAGES.search, (code) => {
+      return apiClient.put(`/sdl/${encodeURIComponent(code)}/searches/${encodeURIComponent(client.id)}`, {});
+    });
+    if (isBackendEnabled()) {
+      if (!saved || typeof saved.searchedAt !== "string" || Number.isNaN(Date.parse(saved.searchedAt))) {
+        throw new ServiceError("searchProposals", 500, MESSAGES.search);
+      }
+      searchedAt = saved.searchedAt;
+    }
     lastSearches.set(client.id, searchedAt);
+    // HTML compartible: la búsqueda muestra las propuestas que salieron de documentos posteriores.
+    const revealedCount = await revealPendingProposals(client.id);
     return {
       clientId: client.id,
       clientName: client.name,
       searchedAt,
-      newCount: dataset.recommendations.filter((item) => item.clientId === client.id && item.isNew).length,
+      newCount: revealedCount > 0
+        ? revealedCount
+        : dataset.recommendations.filter((item) => item.clientId === client.id && item.isNew).length,
+      revealedCount,
     };
   });
 }
@@ -231,7 +468,7 @@ function validateReason(classification, reason) {
   if (!REASON_REQUIRED.includes(classification)) {
     return null;
   }
-  const trimmed = typeof reason === "string" ? reason.trim() : "";
+  const trimmed = cleanReasonText(reason);
   if (trimmed.length < REASON_MIN || trimmed.length > REASON_MAX) {
     throw new ServiceError("saveClassification", 400, MESSAGES.invalidReason);
   }
@@ -247,7 +484,7 @@ function validateReason(classification, reason) {
  * @throws {ServiceError} 400 clasificación o motivo no válidos; 404 si no existe.
  */
 export async function saveClassification(recommendationId, { classification, reason } = {}) {
-  return runOperation("saveClassification", { isRead: false }, (dataset) => {
+  return runOperation("saveClassification", { isRead: false }, async (dataset) => {
     if (!CLASSIFICATION_VALUES.includes(classification)) {
       throw new ServiceError("saveClassification", 400, MESSAGES.invalidClassification);
     }
@@ -256,11 +493,16 @@ export async function saveClassification(recommendationId, { classification, rea
       throw new ServiceError("saveClassification", 404, MESSAGES.recommendationNotFound);
     }
     const cleanReason = validateReason(classification, reason);
+    await persistRemote("saveClassification", MESSAGES.saveClassification, (code) => {
+      return apiClient.put(`/sdl/${encodeURIComponent(code)}/classifications/${encodeURIComponent(recommendationId)}`, { classification, reason: cleanReason });
+    });
     if (classification === "pending") {
       classifications.delete(recommendationId);
     } else {
       classifications.set(recommendationId, { classification, reason: cleanReason });
     }
+    // El evento lleva el valor elegido, nunca el motivo (D-V08).
+    trackEvent("classification_saved", { recommendationId, value: classification });
     return buildRecommendationViews(dataset, target.clientId).find((item) => item.id === recommendationId);
   });
 }
@@ -385,7 +627,8 @@ async function runCostOperation(functionName, { isRead }, work) {
     await simulateRequest({ isRead });
     const dataset = await readDataset();
     const table = dataset.costAssumptions || (await readDefaultCostAssumptions());
-    return work(dataset, table);
+    const result = await work(dataset, table);
+    return result;
   } catch (error) {
     throw toServiceError(functionName, error, MESSAGES.load);
   }
@@ -532,7 +775,7 @@ export async function getCostEstimates(clientId) {
  * @throws {ServiceError} 400 supuestos no válidos (campo en details); 404; 409 sin categoría o mejora.
  */
 export async function saveCostAdjustment(recommendationId, assumptions) {
-  return runCostOperation("saveCostAdjustment", { isRead: false }, (dataset, table) => {
+  return runCostOperation("saveCostAdjustment", { isRead: false }, async (dataset, table) => {
     const { target, client } = findRecommendationWithClient(dataset, recommendationId, "saveCostAdjustment");
     const current = findCostRow(dataset, table, target, client);
     if (!current.riskCategory) {
@@ -553,11 +796,15 @@ export async function saveCostAdjustment(recommendationId, assumptions) {
         differences[key] = value;
       }
     });
+    await persistRemote("saveCostAdjustment", MESSAGES.saveCostAdjustment, (code) => {
+      return apiClient.put(`/sdl/${encodeURIComponent(code)}/cost-adjustments/${encodeURIComponent(recommendationId)}`, { assumptions: differences });
+    });
     if (Object.keys(differences).length === 0) {
       costAdjustments.delete(recommendationId);
     } else {
       costAdjustments.set(recommendationId, differences);
     }
+    trackEvent("assumptions_adjusted", { recommendationId, fields: Object.keys(differences) });
     return findCostRow(dataset, table, target, client);
   });
 }
@@ -566,7 +813,7 @@ function validateCostReason(rating, reason) {
   if (!COST_REASON_REQUIRED.includes(rating)) {
     return null;
   }
-  const trimmed = typeof reason === "string" ? reason.trim() : "";
+  const trimmed = cleanReasonText(reason);
   if (trimmed.length < COST_REASON_MIN || trimmed.length > REASON_MAX) {
     throw new ServiceError("saveCostRating", 400, MESSAGES.invalidCostReason);
   }
@@ -582,7 +829,7 @@ function validateCostReason(rating, reason) {
  * @throws {ServiceError} 400 calificación o motivo no válidos; 404; 409 sin categoría o mejora.
  */
 export async function saveCostRating(recommendationId, { rating, reason } = {}) {
-  return runCostOperation("saveCostRating", { isRead: false }, (dataset, table) => {
+  return runCostOperation("saveCostRating", { isRead: false }, async (dataset, table) => {
     if (!COST_RATING_VALUES.includes(rating)) {
       throw new ServiceError("saveCostRating", 400, MESSAGES.invalidRating);
     }
@@ -595,11 +842,15 @@ export async function saveCostRating(recommendationId, { rating, reason } = {}) 
       throw new ServiceError("saveCostRating", 409, MESSAGES.notApplicableRate);
     }
     const cleanReason = validateCostReason(rating, reason);
+    await persistRemote("saveCostRating", MESSAGES.saveCostRating, (code) => {
+      return apiClient.put(`/sdl/${encodeURIComponent(code)}/cost-ratings/${encodeURIComponent(recommendationId)}`, { rating, reason: cleanReason });
+    });
     if (rating === "pending") {
       costRatings.delete(recommendationId);
     } else {
       costRatings.set(recommendationId, { rating, reason: cleanReason });
     }
+    trackEvent("cost_rated", { recommendationId, value: rating });
     return findCostRow(dataset, table, target, client);
   });
 }

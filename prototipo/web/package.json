@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:html": "VITE_RADAR_DATASET=compartible VITE_RADAR_ROUTER=hash VITE_RADAR_SINGLE_FILE=true vite build --outDir dist-html && node build/single-file-html.mjs dist-html dist-html/radar-mp-prototipo.html",
     "test:ci": "vitest run"
   },
   "dependencies": {

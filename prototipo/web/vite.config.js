@@ -3,9 +3,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
+import { fictitiousDatasetsPlugin } from "./build/fictitious-datasets.js";
+import { connectSrcCspPlugin } from "./build/connect-src-csp.js";
+import { antdIconsPlugin } from "./build/antd-icons.js";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const srcDir = path.resolve(rootDir, "src");
+const sdlDatasetsDir = path.resolve(rootDir, "datasets/sdl");
 const sessionDataset = path.resolve(srcDir, "api/mocks/radar-mp/fixtures/session.json");
 
 // Los alias replican el baseUrl de jsconfig.json del Hub: imports relativos a src/.
@@ -15,13 +19,35 @@ export default defineConfig(({ command, mode }) => {
     throw new Error("Existe fixtures/session.json: bórrelo o muévalo antes de compilar. El build no puede incluir datos de la muestra.");
   }
   const env = loadEnv(mode, rootDir, "VITE_");
-  const usesSession = (process.env.VITE_RADAR_DATASET || env.VITE_RADAR_DATASET) === "session";
+  const datasetMode = process.env.VITE_RADAR_DATASET || env.VITE_RADAR_DATASET;
+  const usesSession = datasetMode === "session";
+  const singleFile = (process.env.VITE_RADAR_SINGLE_FILE || env.VITE_RADAR_SINGLE_FILE) === "true";
 
   return {
-    plugins: [react()],
+    plugins: [
+      // El build de producción de antd 3 necesita estas dos correcciones para no quedar en blanco.
+      antdIconsPlugin(),
+      react(),
+      // D-V03: valida y publica los conjuntos por SDL; el build falla si alguno no es ficticio.
+      fictitiousDatasetsPlugin({ dir: sdlDatasetsDir, command, serveSdl: datasetMode === "sdl" }),
+      // D-V32: limita connect-src al origen exacto de la API cuando VITE_RADAR_API_URL existe.
+      connectSrcCspPlugin({ apiUrl: process.env.VITE_RADAR_API_URL || env.VITE_RADAR_API_URL }),
+    ],
     // antd 3 arrastra librerías antiguas (draft-js, fbjs) que esperan la variable
     // `global` de Node; en el navegador se apunta a globalThis.
     define: { global: "globalThis" },
+    // rc-menu (antd 3) llama a require() dentro de un módulo ES; sin esto, el build no arranca.
+    build: {
+      commonjsOptions: { transformMixedEsModules: true },
+      // HTML compartible (VITE_RADAR_SINGLE_FILE=true): un solo archivo de JS y CSS, sin cargas
+      // diferidas e imágenes embebidas, para pegarlos dentro del HTML con build/single-file-html.mjs.
+      ...(singleFile ? {
+        assetsInlineLimit: 100_000_000,
+        cssCodeSplit: false,
+        rollupOptions: { output: { inlineDynamicImports: true } },
+      } : {}),
+    },
+    ...(singleFile ? { base: "./" } : {}),
     resolve: {
       alias: [
         { find: /^(views|components|api|helpers|hooks|assets)\//, replacement: `${srcDir}/$1/` },

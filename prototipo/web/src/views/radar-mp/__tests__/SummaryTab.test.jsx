@@ -6,6 +6,8 @@ import * as service from "api/services/radar-mp.service.js";
 import SummaryTab from "views/radar-mp/SummaryTab.jsx";
 
 vi.mock("api/services/radar-mp.service.js", () => ({
+  isBackendEnabled: vi.fn(() => false),
+  trackEvent: vi.fn(),
   getSessionSummary: vi.fn(),
   exportSessionSummary: vi.fn(),
 }));
@@ -30,6 +32,18 @@ describe("SummaryTab", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it.each([
+    [true, "Señales de ASM-01 a partir de sus clasificaciones. Sus respuestas se guardan solas."],
+    [false, "Señales de ASM-01 a partir de sus clasificaciones. Se exporta al cerrar la sesión de prueba."],
+  ])("TC-F1-135: con isBackendEnabled %s el subtítulo es el esperado", async (enabled, subtitle) => {
+    service.isBackendEnabled.mockReturnValue(enabled);
+    service.getSessionSummary.mockResolvedValue(SUMMARY);
+
+    renderTab();
+
+    expect(await screen.findByText(subtitle)).toBeInTheDocument();
   });
 
   it("TC-F1-32: muestra «2 de 5», «75%», «Sin datos» y los conteos del service", async () => {

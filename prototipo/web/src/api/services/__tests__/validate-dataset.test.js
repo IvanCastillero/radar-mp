@@ -7,6 +7,24 @@ function cloneDemo() {
 }
 
 describe("validateDataset", () => {
+  it.each([
+    ["un cliente con id c/1", (d) => { d.clients[0].id = "c/1"; d.recommendations.forEach((r) => { if (r.clientId === "c1") { r.clientId = "c/1"; } }); }, "clients[0].id"],
+    ["una propuesta con id de 41 caracteres", (d) => { d.recommendations[0].id = "r".repeat(41); }, "recommendations[0].id"],
+    ["una propuesta con id con espacio", (d) => { d.recommendations[0].id = "r 01"; }, "recommendations[0].id"],
+  ])("TC-F1-134: rechaza %s", (_, mutate, field) => {
+    const dataset = cloneDemo();
+    mutate(dataset);
+
+    expect(() => validateDataset(dataset)).toThrow(expect.objectContaining({ details: expect.stringContaining(field) }));
+  });
+
+  it("TC-F1-134: acepta ids de 40 caracteres con guion y guion bajo", () => {
+    const dataset = cloneDemo();
+    dataset.recommendations[0].id = `r-${"a_".repeat(19)}`;
+
+    expect(() => validateDataset(dataset)).not.toThrow();
+  });
+
   it("TC-F1-42: acepta demo.json", () => {
     expect(validateDataset(demo)).toBe(demo);
   });
@@ -96,5 +114,36 @@ describe("validateDataset con los campos de la calculadora", () => {
 
     expect(error).toBeDefined();
     expect(error.details).toContain(field);
+  });
+});
+
+describe("validateDataset: país del cliente (5.5)", () => {
+  it("TC-F1-170: con requireCountry rechaza un cliente sin country y uno con un nombre en vez de código", () => {
+    const missing = cloneDemo();
+    delete missing.clients[1].country;
+    const named = cloneDemo();
+    named.clients[0].country = "Panamá";
+
+    expect(() => validateDataset(missing, { requireCountry: true })).toThrow(
+      expect.objectContaining({ details: expect.stringContaining("clients[1].country") }),
+    );
+    expect(() => validateDataset(named, { requireCountry: true })).toThrow(
+      expect.objectContaining({ details: expect.stringContaining("clients[0].country") }),
+    );
+  });
+
+  it("TC-F1-170: sin la opción acepta un conjunto sin country y rechaza uno con XX", () => {
+    const missing = cloneDemo();
+    missing.clients.forEach((client) => { delete client.country; });
+    const unknown = cloneDemo();
+    unknown.clients[2].country = "XX";
+
+    expect(() => validateDataset(missing)).not.toThrow();
+    expect(() => validateDataset(unknown)).toThrow(expect.objectContaining({ details: expect.stringContaining("clients[2].country") }));
+  });
+
+  it("TC-F1-170: demo.json trae los países de la sección 13.2 y pasa con requireCountry", () => {
+    expect(() => validateDataset(demo, { requireCountry: true })).not.toThrow();
+    expect(demo.clients.map((client) => client.country)).toEqual(["PA", "CR", "PA"]);
   });
 });

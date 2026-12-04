@@ -1,4 +1,6 @@
 node_modules/
+# Enlace simbólico a node_modules en los worktrees.
+node_modules
 dist/
 coverage/
 # Variables locales; solo .env.example va en git.
@@ -10,3 +12,16 @@ coverage/
 web/src/api/mocks/radar-mp/fixtures/*
 !web/src/api/mocks/radar-mp/fixtures/demo.json
 *.csv
+# Conjuntos por SDL (versión 5): los códigos reales y sus datos no van a git. Solo los dos de prueba.
+# HTML compartible: build intermedio y archivo final (lleva los datos ficticios dentro).
+web/dist-html/
+web/datasets/sdl/*
+!web/datasets/sdl/T4K2Q8M1ZP.json
+!web/datasets/sdl/T9Q7W3R5XN.json
+# Despliegue y exportación (D-V25): configuración local de SAM, artefactos de build, lista blanca
+# generada con los códigos reales y archivos de salida de la exportación.
+deploy/samconfig.toml
+deploy/.aws-sam/
+backend/src/allowed-ids.json
+salida*.json
+radar-mp-export-*

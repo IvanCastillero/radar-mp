@@ -7,6 +7,8 @@ import Index from "views/radar-mp/Index.jsx";
 import { chooseOption } from "components/radar-mp/__tests__/select-helpers.js";
 
 vi.mock("api/services/radar-mp.service.js", () => ({
+  isBackendEnabled: vi.fn(() => false),
+  trackEvent: vi.fn(),
   getMe: vi.fn(),
   getClients: vi.fn(),
   getRecommendations: vi.fn(),
