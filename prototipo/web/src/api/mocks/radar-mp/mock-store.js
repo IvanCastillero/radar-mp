@@ -85,6 +85,25 @@ export const searchedClients = new Set();
 /** Eventos de uso registrados sin backend (D-V07), en orden. Solo en memoria; las pruebas los consultan. */
 export const trackedEvents = [];
 
+// Carga única de las respuestas guardadas en el navegador (D-V61): una por «carga de página».
+let localAnswersLoad = null;
+
+/**
+ * Ejecuta la carga de respuestas guardadas una sola vez por carga de página; las llamadas
+ * simultáneas esperan la misma carga. Si falla, la próxima llamada la intenta de nuevo.
+ * @param {function(): Promise<void>} load Carga que se ejecuta la primera vez.
+ * @returns {Promise<void>} Resuelve cuando la carga termina.
+ */
+export function loadLocalAnswersOnce(load) {
+  if (localAnswersLoad === null) {
+    localAnswersLoad = load().catch((error) => {
+      localAnswersLoad = null;
+      throw error;
+    });
+  }
+  return localAnswersLoad;
+}
+
 // Identificador de la visita: uno por carga de página (D-V07). Se crea al primer evento.
 let visitId = null;
 
@@ -117,6 +136,7 @@ export function resetMockStore(overrides = {}) {
   costRatings.clear();
   searchedClients.clear();
   trackedEvents.length = 0;
+  localAnswersLoad = null;
   // Simula una carga de página nueva: otro visitId.
   visitId = null;
   datasetCache.clear();

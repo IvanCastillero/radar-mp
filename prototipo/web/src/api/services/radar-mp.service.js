@@ -12,13 +12,16 @@ import {
   getSearchLatencyMs,
   getVisitId,
   lastSearches,
+  loadLocalAnswersOnce,
   readDataset,
   readDefaultCostAssumptions,
+  searchedClients,
   simulateRequest,
   trackedEvents,
 } from "api/mocks/radar-mp/mock-store.js";
 import { apiClient } from "api/api-client.js";
 import { ServiceError } from "api/service-error.js";
+import { getVisitorTag, sendClarityEvent } from "api/services/clarity.js";
 import { DatasetValidationError } from "api/mocks/radar-mp/validate-dataset.js";
 import {
   ASSUMPTION_KEYS,
@@ -102,7 +105,7 @@ async function runOperation(functionName, { isRead, latencyMs, errorMessage = ME
   try {
     await simulateRequest({ isRead, latencyMs });
     // await: si work es asíncrona, su rechazo debe pasar por el catch.
-    const result = await work(await readDataset());
+    const result = await work(await readDatasetWithAnswers());
     return result;
   } catch (error) {
     throw toServiceError(functionName, error, errorMessage);
@@ -254,6 +257,69 @@ function applyStoredAnswers(answers, dataset) {
   });
 }
 
+/**
+ * Indica si las respuestas se guardan en `localStorage` (D-V61).
+ * @returns {boolean} true solo con VITE_RADAR_LOCAL_ANSWERS=true y sin backend.
+ */
+export function isLocalAnswersEnabled() {
+  return import.meta.env.VITE_RADAR_LOCAL_ANSWERS === "true" && !isBackendEnabled();
+}
+
+const localAnswersKey = () => `radar-mp:${getVisitorTag()}`;
+
+/**
+ * Restaura las respuestas guardadas en el navegador con la misma validación que las del backend (D-V24).
+ * Lo dañado o de otro conjunto se descarta; una falla de `localStorage` se ignora. Las búsquedas
+ * restauradas vuelven a mostrar las propuestas pendientes de ese cliente.
+ * @returns {Promise<void>} Resuelve cuando la memoria quedó cargada; no rechaza por fallas de almacenamiento.
+ */
+export async function loadLocalAnswers() {
+  let stored = null;
+  try {
+    stored = JSON.parse(localStorage.getItem(localAnswersKey()));
+  } catch {
+    // Sin almacenamiento o con JSON dañado: se sigue solo en memoria.
+  }
+  if (isPlainObject(stored) && isPlainObject(stored.searches)) {
+    // Antes de leer las propuestas: las pendientes de un cliente buscado ya deben verse al validar los ids.
+    const clientIds = new Set((await readDataset()).clients.map((client) => client.id));
+    Object.entries(stored.searches).forEach(([id, value]) => {
+      if (clientIds.has(id) && typeof value === "string" && !Number.isNaN(Date.parse(value))) {
+        searchedClients.add(id);
+      }
+    });
+  }
+  applyStoredAnswers(stored, await readDataset());
+}
+
+/**
+ * Guarda en `localStorage` las respuestas de la sesión, con la forma que devuelve el backend (D-V61).
+ * No hace nada si el plan B no está activo; una falla de almacenamiento se ignora.
+ */
+export function saveLocalAnswers() {
+  if (!isLocalAnswersEnabled()) {
+    return;
+  }
+  try {
+    localStorage.setItem(localAnswersKey(), JSON.stringify({
+      classifications: Object.fromEntries(classifications),
+      costRatings: Object.fromEntries(costRatings),
+      costAdjustments: Object.fromEntries(costAdjustments),
+      searches: Object.fromEntries(lastSearches),
+    }));
+  } catch {
+    // Almacenamiento lleno o bloqueado: las respuestas siguen en memoria.
+  }
+}
+
+// Lee el conjunto activo; con el plan B, antes de la primera lectura restaura las respuestas guardadas.
+async function readDatasetWithAnswers() {
+  if (isLocalAnswersEnabled()) {
+    await loadLocalAnswersOnce(loadLocalAnswers);
+  }
+  return readDataset();
+}
+
 // Campos permitidos por tipo de evento (V3.3 y D-V07): lista cerrada, sin textos libres.
 const EVENT_FIELDS = {
   site_opened: [],
@@ -285,18 +351,53 @@ function sendEvent(path, event) {
   });
 }
 
+// Etiqueta de Clarity de cada evento (D-V59, tabla de 15.2). Devuelve null si faltan los campos.
+const CLARITY_TAGS = {
+  tab_changed: (data) => ["tab", data.tab],
+  client_opened: (data) => ["client", data.clientId],
+  search_clicked: (data) => ["search", data.clientId],
+  services_opened: (data) => ["services", data.clientId],
+  filter_changed: (data) => ["filter", [data.tab, data.filter, data.value].join("/")],
+  classification_saved: (data) => ["classification", [data.recommendationId, data.value].join(" · ")],
+  cost_rated: (data) => ["cost_rating", [data.recommendationId, data.value].join(" · ")],
+  assumptions_adjusted: (data) => ["assumptions", [data.recommendationId, [].concat(data.fields).join(",")].join(" · ")],
+};
+
+function buildClarityTag(type, data) {
+  const build = CLARITY_TAGS[type];
+  if (!build || !data) {
+    return undefined;
+  }
+  if (!EVENT_FIELDS[type].every((field) => isEventValue(data[field]))) {
+    return undefined;
+  }
+  const [key, value] = build(data);
+  return { key, value };
+}
+
+// D-V60: etiqueta de una respuesta con id, cliente, valor y motivo. El motivo se toma tal como lo escribió
+// la persona, aunque la clasificación lo descarte al guardar. Clarity recorta a 255 caracteres.
+function buildAnswerTag(key, recommendationId, clientName, value, reason) {
+  const text = cleanReasonText(reason);
+  return { key, value: [recommendationId, clientName, value, ...(text === "" ? [] : [text])].join(" · ") };
+}
+
 /**
  * Registra un evento de uso (D-V07). Con backend lo envía por POST sin esperar la respuesta; sin
  * backend lo guarda en una lista en memoria. Descarta los campos no permitidos del tipo y nunca rechaza.
  * @param {string} type Uno de los tipos de la sección V3.3; otro tipo se ignora.
+ * Si Clarity está cargado, también le envía el evento y su etiqueta (D-V59).
  * @param {object} [data] Campos del evento (por ejemplo, { clientId }).
+ * @param {{ key: string, value: string }} [clarityTag] Etiqueta con más detalle que los campos del evento
+ *   (la respuesta con el cliente y el motivo, D-V60). Solo va a Clarity: nunca a la lista ni al backend.
  * @returns {Promise<void>} Resuelve siempre, sin esperar al backend.
  */
-export function trackEvent(type, data = {}) {
+export function trackEvent(type, data = {}, clarityTag = undefined) {
   try {
     if (!Object.prototype.hasOwnProperty.call(EVENT_FIELDS, type)) {
       return Promise.resolve();
     }
+    sendClarityEvent(type, clarityTag || buildClarityTag(type, data));
     const event = { type, visitId: getVisitId(), occurredAt: new Date().toISOString() };
     EVENT_FIELDS[type].forEach((field) => {
       if (data && isEventValue(data[field])) {
@@ -324,7 +425,7 @@ export function trackEvent(type, data = {}) {
 export async function getMe() {
   try {
     await simulateRequest({ isRead: true });
-    const dataset = await readDataset();
+    const dataset = await readDatasetWithAnswers();
     if (isBackendEnabled()) {
       // Después de validar el enlace: un código inválido no genera ninguna petición al backend.
       try {
@@ -450,6 +551,7 @@ export async function searchProposals(clientId) {
       searchedAt = saved.searchedAt;
     }
     lastSearches.set(client.id, searchedAt);
+    saveLocalAnswers();
     // HTML compartible: la búsqueda muestra las propuestas que salieron de documentos posteriores.
     const revealedCount = await revealPendingProposals(client.id);
     return {
@@ -501,8 +603,14 @@ export async function saveClassification(recommendationId, { classification, rea
     } else {
       classifications.set(recommendationId, { classification, reason: cleanReason });
     }
-    // El evento lleva el valor elegido, nunca el motivo (D-V08).
-    trackEvent("classification_saved", { recommendationId, value: classification });
+    saveLocalAnswers();
+    // El evento lleva el valor elegido, nunca el motivo (D-V08); solo la etiqueta de Clarity lleva el motivo (D-V60).
+    const clientName = dataset.clients.find((item) => item.id === target.clientId).name;
+    trackEvent(
+      "classification_saved",
+      { recommendationId, value: classification },
+      buildAnswerTag("classification", recommendationId, clientName, classification, reason),
+    );
     return buildRecommendationViews(dataset, target.clientId).find((item) => item.id === recommendationId);
   });
 }
@@ -625,7 +733,7 @@ const COST_DETAIL_COLUMN_COUNT = 18;
 async function runCostOperation(functionName, { isRead }, work) {
   try {
     await simulateRequest({ isRead });
-    const dataset = await readDataset();
+    const dataset = await readDatasetWithAnswers();
     const table = dataset.costAssumptions || (await readDefaultCostAssumptions());
     const result = await work(dataset, table);
     return result;
@@ -804,6 +912,7 @@ export async function saveCostAdjustment(recommendationId, assumptions) {
     } else {
       costAdjustments.set(recommendationId, differences);
     }
+    saveLocalAnswers();
     trackEvent("assumptions_adjusted", { recommendationId, fields: Object.keys(differences) });
     return findCostRow(dataset, table, target, client);
   });
@@ -850,7 +959,12 @@ export async function saveCostRating(recommendationId, { rating, reason } = {}) 
     } else {
       costRatings.set(recommendationId, { rating, reason: cleanReason });
     }
-    trackEvent("cost_rated", { recommendationId, value: rating });
+    saveLocalAnswers();
+    trackEvent(
+      "cost_rated",
+      { recommendationId, value: rating },
+      buildAnswerTag("cost_rating", recommendationId, client.name, rating, reason),
+    );
     return findCostRow(dataset, table, target, client);
   });
 }

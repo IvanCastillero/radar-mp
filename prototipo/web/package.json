@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:html": "VITE_RADAR_DATASET=compartible VITE_RADAR_ROUTER=hash VITE_RADAR_SINGLE_FILE=true vite build --outDir dist-html && node build/single-file-html.mjs dist-html dist-html/radar-mp-prototipo.html",
+    "build:s3": "VITE_RADAR_DATASET=compartible VITE_RADAR_ROUTER=hash VITE_RADAR_SINGLE_FILE=true VITE_RADAR_LOCAL_ANSWERS=true vite build --outDir dist-s3 && node build/single-file-html.mjs dist-s3 dist-s3/index.html",
     "test:ci": "vitest run"
   },
   "dependencies": {

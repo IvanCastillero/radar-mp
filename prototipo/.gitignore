@@ -15,6 +15,8 @@ web/src/api/mocks/radar-mp/fixtures/*
 # Conjuntos por SDL (versión 5): los códigos reales y sus datos no van a git. Solo los dos de prueba.
 # HTML compartible: build intermedio y archivo final (lleva los datos ficticios dentro).
 web/dist-html/
+# Sitio estático para S3 con Clarity (versión 6.1): build intermedio e index.html final.
+web/dist-s3/
 web/datasets/sdl/*
 !web/datasets/sdl/T4K2Q8M1ZP.json
 !web/datasets/sdl/T9Q7W3R5XN.json

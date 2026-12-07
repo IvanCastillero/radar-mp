@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useHistory, useLocation } from "react-router-dom";
 import { Spin, Tabs } from "antd";
+import { initClarity } from "api/services/clarity.js";
 import { getMe, isBackendEnabled, trackEvent } from "api/services/radar-mp.service.js";
 import FictitiousDataBanner from "components/radar-mp/FictitiousDataBanner.jsx";
 import LoadError from "components/radar-mp/LoadError.jsx";
@@ -51,6 +52,11 @@ function Index() {
   const hasSessionData = classifiedIds.size > 0 || costActivityIds.size > 0;
   // site_opened se registra una sola vez por carga de la vista, aunque getMe se repita con «Reintentar».
   const siteOpenedRef = useRef(false);
+
+  // D-V55: Clarity se carga una vez al montar y antes de site_opened; sin VITE_CLARITY_ID no hace nada.
+  useEffect(() => {
+    initClarity();
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
