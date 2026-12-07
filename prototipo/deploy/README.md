@@ -34,6 +34,7 @@ Limitaciones conocidas (desviaciones declaradas del prototipo):
 
 - Con el certificado por defecto de CloudFront no se puede exigir TLS 1.2 como mínimo (D-V22): el tráfico es siempre HTTPS y los navegadores actuales no negocian TLS 1.0 ni 1.1, pero la plantilla no lo fija. Exigirlo requiere un dominio propio con certificado de ACM (AWS Certificate Manager) y `MinimumProtocolVersion: TLSv1.2_2021`.
 - La `Content-Security-Policy` de la cabecera permite conectar a las APIs HTTP de API Gateway de la región (`https://*.execute-api.<región>.amazonaws.com`) y no solo a la de esta pila: poner la URL exacta crearía una dependencia circular entre la API (CORS) y CloudFront. La URL exacta la fija la etiqueta `<meta http-equiv="Content-Security-Policy">` que el build del sitio agrega a `index.html` cuando existe `VITE_RADAR_API_URL` (apartado 3, D-V32); el navegador aplica las dos políticas y queda la más estricta.
+- Desde la versión 6.1, la misma política agrega los dominios que documenta Microsoft Clarity: `https://www.clarity.ms` y `https://*.clarity.ms` en `script-src`, y `https://*.clarity.ms` y `https://c.bing.com` en `connect-src` e `img-src`. `script-src` no lleva `'unsafe-inline'`: el sitio carga Clarity desde el código.
 - `ReservedConcurrency` por defecto es 5. En cuentas del sandbox con poca concurrencia disponible, páselo en 0 y no se fija.
 
 ## Tiempo estimado
@@ -210,6 +211,26 @@ La tabla y el bucket de exportaciones llevan `Retain`: `sam delete` los deja, pa
 5. Guarde la evidencia del borrado según indique Iván Castillero (Q-V03).
 
 Si se vuelve a desplegar con el mismo `ProjectName` mientras la tabla retenida sigue existiendo, CloudFormation falla por nombre repetido: bórrela a mano antes. Aunque se olvide, los elementos de la tabla vencen solos a los 120 días y los logs a los 30.
+
+## Sitio estático con Clarity
+
+La versión 6.1 publica el sitio como un solo archivo HTML sin backend, con Microsoft Clarity (grabación de sesiones y analítica de uso) y las respuestas guardadas en el navegador. Los datos del sitio son ficticios. Antes de enviar enlaces, Seguridad debe confirmar el envío de datos de uso a Microsoft (PA-V07).
+
+1. Arme el archivo con el ID del proyecto de Clarity, que no es secreto pero va en la variable y no en el código:
+
+   ```bash
+   cd prototipo/web
+   npm ci
+   VITE_CLARITY_ID=<ID> npm run build:s3
+   ```
+
+   También puede dejar `VITE_CLARITY_ID=<ID>` en `prototipo/web/.env.local`, que no entra en git. `build:s3` falla si la variable no existe o no tiene el formato válido (6 a 20 letras minúsculas o dígitos). El resultado es `dist-s3/index.html`, con los mismos datos ficticios, Clarity y las respuestas en `localStorage`. `npm run build:html` no cambia: no lleva Clarity y sirve para abrir con doble clic.
+2. Suba solo ese archivo al bucket del sitio estático (por ejemplo, `aws s3 cp dist-s3/index.html s3://<bucket>/index.html`). El sitio estático en S3 no tiene CSP, así que no cambia nada ahí; la CSP de la plantilla solo aplica al sitio detrás de CloudFront.
+3. Cada SDL recibe su enlace con una etiqueta corta antes del `#`: `<URL del sitio>/?sdl=<etiqueta>#/main/radar-mp` (por ejemplo `?sdl=sdl1`). La etiqueta va en minúsculas, de 1 a 20 letras, dígitos o guiones; si falta o no cumple, la sesión queda como `sin-etiqueta`. Use un alias, nunca el nombre ni el correo, y guarde la lista alias-persona fuera del repositorio y de Clarity (PA-V08). La etiqueta aparece en Clarity como la etiqueta `sdl` y como nombre amigable de la sesión.
+4. En el proyecto de Clarity, vaya a Settings → Masking y elija Relaxed: no enmascara el texto de la página, y los campos de entrada y las listas desplegables se enmascaran siempre (por eso el motivo escrito no se ve en la grabación, pero sí llega como etiqueta). Los cambios de enmascaramiento tardan hasta 1 hora y no son retroactivos.
+5. Clarity guarda las grabaciones 30 días; las marcadas como favoritas, hasta 9 meses. Marque como favoritas las grabaciones importantes antes de los 30 días.
+
+Las respuestas de cada SDL quedan en su navegador con la clave `radar-mp:<etiqueta>`: cambiar de navegador, de equipo o borrar los datos del sitio las pierde. Clarity admite hasta 128 etiquetas por página, así que una sesión muy larga puede dejar de registrar etiquetas; las grabaciones y los eventos siguen. Los datos de Clarity pueden tardar hasta 2 horas en aparecer.
 
 ## Límites por ruta y costo
 

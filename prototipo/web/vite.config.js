@@ -7,6 +7,9 @@ import { fictitiousDatasetsPlugin } from "./build/fictitious-datasets.js";
 import { connectSrcCspPlugin } from "./build/connect-src-csp.js";
 import { antdIconsPlugin } from "./build/antd-icons.js";
 
+// Mismo formato que valida src/api/services/clarity.js (D-V54).
+const CLARITY_ID_PATTERN = /^[a-z0-9]{6,20}$/;
+
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const srcDir = path.resolve(rootDir, "src");
 const sdlDatasetsDir = path.resolve(rootDir, "datasets/sdl");
@@ -22,6 +25,12 @@ export default defineConfig(({ command, mode }) => {
   const datasetMode = process.env.VITE_RADAR_DATASET || env.VITE_RADAR_DATASET;
   const usesSession = datasetMode === "session";
   const singleFile = (process.env.VITE_RADAR_SINGLE_FILE || env.VITE_RADAR_SINGLE_FILE) === "true";
+  const clarityId = process.env.VITE_CLARITY_ID || env.VITE_CLARITY_ID;
+  const localAnswers = (process.env.VITE_RADAR_LOCAL_ANSWERS || env.VITE_RADAR_LOCAL_ANSWERS) === "true";
+  // D-V56: el sitio estático que se publica (build:s3) es el que lleva Clarity; sin un ID válido no se arma.
+  if (command === "build" && singleFile && localAnswers && !CLARITY_ID_PATTERN.test(clarityId || "")) {
+    throw new Error("build:s3 necesita VITE_CLARITY_ID con formato válido (6 a 20 letras minúsculas o dígitos).");
+  }
 
   return {
     plugins: [
@@ -31,11 +40,13 @@ export default defineConfig(({ command, mode }) => {
       // D-V03: valida y publica los conjuntos por SDL; el build falla si alguno no es ficticio.
       fictitiousDatasetsPlugin({ dir: sdlDatasetsDir, command, serveSdl: datasetMode === "sdl" }),
       // D-V32: limita connect-src al origen exacto de la API cuando VITE_RADAR_API_URL existe.
-      connectSrcCspPlugin({ apiUrl: process.env.VITE_RADAR_API_URL || env.VITE_RADAR_API_URL }),
+      // D-V62: con VITE_CLARITY_ID agrega también los dominios de Clarity.
+      connectSrcCspPlugin({ apiUrl: process.env.VITE_RADAR_API_URL || env.VITE_RADAR_API_URL, clarityId }),
     ],
     // antd 3 arrastra librerías antiguas (draft-js, fbjs) que esperan la variable
     // `global` de Node; en el navegador se apunta a globalThis.
-    define: { global: "globalThis" },
+    // __CLARITY_AVAILABLE__: un build sin VITE_CLARITY_ID (por ejemplo build:html) no lleva el código de Clarity.
+    define: { global: "globalThis", __CLARITY_AVAILABLE__: JSON.stringify(command !== "build" || Boolean(clarityId)) },
     // rc-menu (antd 3) llama a require() dentro de un módulo ES; sin esto, el build no arranca.
     build: {
       commonjsOptions: { transformMixedEsModules: true },

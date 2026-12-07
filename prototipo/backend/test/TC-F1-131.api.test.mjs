@@ -68,13 +68,15 @@ test("TC-F1-131: política de cabeceras propia con HSTS, marcos, nosniff, Referr
   const csp = policy.match(/ContentSecurityPolicy:\s*(!Sub\s+)?"?(default-src[^"\n]+)"?/)?.[2];
   assert.ok(csp, "falta la Content-Security-Policy");
   for (const directive of [
-    "default-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
+    "default-src 'self'", "style-src 'self' 'unsafe-inline'",
     "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'",
   ]) {
     assert.ok(csp.split("; ").includes(directive), `falta «${directive}»`);
   }
-  // connect-src: 'self' y el origen de la API. Ver el comentario de la plantilla sobre la dependencia circular.
-  assert.match(csp, /connect-src 'self' https:\/\/[^ ;]*execute-api\.\$\{AWS::Region\}\.\$\{AWS::URLSuffix\};/);
+  // La 6.1 agrega los dominios de Clarity a img-src (TC-F1-202): sigue con 'self' y data:.
+  assert.ok(csp.split("; ").some((directive) => directive.startsWith("img-src 'self' data:")), "falta img-src con 'self' y data:");
+  // connect-src: 'self' y el origen de la API, y desde la 6.1 los de Clarity. Ver el comentario de la plantilla sobre la dependencia circular.
+  assert.match(csp, /connect-src 'self' https:\/\/[^ ;]*execute-api\.\$\{AWS::Region\}\.\$\{AWS::URLSuffix\}( https:\/\/[^ ;]+)*;/);
   assert.doesNotMatch(csp, /\*\s*;|\s\*\s|connect-src[^;]*https:\s*;/);
   assert.doesNotMatch(csp, /unsafe-eval|script-src[^;]*unsafe-inline/);
 });

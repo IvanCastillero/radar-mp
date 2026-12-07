@@ -1,12 +1,12 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import createConfig from "../../vite.config.js";
 import { connectSrcCspPlugin } from "../connect-src-csp.js";
 
 const HTML = "<!doctype html><html><head><title>x</title></head><body></body></html>";
 
-function transform(apiUrl) {
-  const plugin = connectSrcCspPlugin({ apiUrl });
+function transform(apiUrl, clarityId) {
+  const plugin = connectSrcCspPlugin({ apiUrl, clarityId });
   return plugin.transformIndexHtml.handler(HTML);
 }
 
@@ -41,5 +41,38 @@ describe("TC-F1-141: CSP con la URL exacta de la API", () => {
     const config = createConfig({ command: "build", mode: "production" });
 
     expect(config.plugins.flat().some((plugin) => plugin && plugin.name === "radar-mp-connect-src-csp")).toBe(true);
+  });
+});
+
+const API = "https://abc.execute-api.us-east-1.amazonaws.com";
+
+describe("TC-F1-202: CSP con los dominios de Clarity", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("con apiUrl y clarityId agrega los dominios de Clarity a connect-src", () => {
+    expect(transform(API, "zp3tpbep3l")).toContain(
+      `<meta http-equiv="Content-Security-Policy" content="connect-src 'self' ${API} https://*.clarity.ms https://c.bing.com">`,
+    );
+  });
+
+  it("sin clarityId la etiqueta meta es la misma de la versión 6", () => {
+    expect(transform(API, undefined)).toBe(transform(API));
+    expect(transform(API, "")).toBe(transform(API));
+    expect(transform(API)).not.toContain("clarity");
+  });
+
+  it("sin apiUrl no hay etiqueta meta, con o sin clarityId", () => {
+    expect(transform(undefined, "zp3tpbep3l")).toBe(HTML);
+  });
+
+  it("vite.config.js pasa VITE_CLARITY_ID al plugin", () => {
+    vi.stubEnv("VITE_RADAR_API_URL", API);
+    vi.stubEnv("VITE_CLARITY_ID", "zp3tpbep3l");
+    const config = createConfig({ command: "build", mode: "production" });
+    const plugin = config.plugins.flat().find((item) => item && item.name === "radar-mp-connect-src-csp");
+
+    expect(plugin.transformIndexHtml.handler(HTML)).toContain("https://*.clarity.ms");
   });
 });

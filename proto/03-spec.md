@@ -1,6 +1,6 @@
 # Especificación del prototipo: radar-mp-lista-priorizada
 
-Versión 6 (2026-12-04). La 6 agrega el clic en la fila de «Mis clientes», el producto de cada propuesta con su filtro, pruebas del filtro por país con 4 o más países y la vista «Estado de los servicios» (sección 14); prevalece sobre las secciones 1 a 13 donde las contradice. Encargo de origen: la sesión gestora, 2026-12-04. Versión 5.5 (2026-11-30). La 5.5 agrega la barra de búsqueda y filtros, el país del cliente y el evento `filter_changed` (sección 13); prevalece sobre las secciones 1 a 12 donde las contradice. Versión 5.4 (2026-11-30). La 5.4 corrige el desborde del costo y saca el balance de la tabla (sección 12). Versión 5.3 (2026-11-30). La 5.3 cambia los textos de la calculadora para que se entienda sola (sección 11) y prevalece sobre las secciones 9 y 10 donde las contradice. Versión 5.2 (2026-11-27). La 5.2 corrige la 5.1 con la segunda auditoría de seguridad (sección 10, V10), que prevalece sobre V1 a V9 donde las contradice. La 5.1 corrigió la 5 con la primera auditoría (V9). La 5 prepara el sitio para una semana de uso libre con 5 SDL, publicado en el sandbox de AWS con datos ficticios: su especificación es la sección 10 y prevalece sobre las secciones 1 a 9 donde las contradice. Encargo de origen: `proto/encargos/2026-11-27-plataforma-v5.md`.
+Versión 6.1 (2026-12-06). La 6.1 agrega Microsoft Clarity para registrar el uso del sitio estático publicado sin backend, la etiqueta de cada SDL en el enlace y las respuestas en `localStorage` (plan B) en ese sitio (sección 15); prevalece sobre las secciones 1 a 14 donde las contradice. Encargo de origen: la sesión gestora, 2026-12-06. Versión 6 (2026-12-04). La 6 agrega el clic en la fila de «Mis clientes», el producto de cada propuesta con su filtro, pruebas del filtro por país con 4 o más países y la vista «Estado de los servicios» (sección 14); prevalece sobre las secciones 1 a 13 donde las contradice. Encargo de origen: la sesión gestora, 2026-12-04. Versión 5.5 (2026-11-30). La 5.5 agrega la barra de búsqueda y filtros, el país del cliente y el evento `filter_changed` (sección 13); prevalece sobre las secciones 1 a 12 donde las contradice. Versión 5.4 (2026-11-30). La 5.4 corrige el desborde del costo y saca el balance de la tabla (sección 12). Versión 5.3 (2026-11-30). La 5.3 cambia los textos de la calculadora para que se entienda sola (sección 11) y prevalece sobre las secciones 9 y 10 donde las contradice. Versión 5.2 (2026-11-27). La 5.2 corrige la 5.1 con la segunda auditoría de seguridad (sección 10, V10), que prevalece sobre V1 a V9 donde las contradice. La 5.1 corrigió la 5 con la primera auditoría (V9). La 5 prepara el sitio para una semana de uso libre con 5 SDL, publicado en el sandbox de AWS con datos ficticios: su especificación es la sección 10 y prevalece sobre las secciones 1 a 9 donde las contradice. Encargo de origen: `proto/encargos/2026-11-27-plataforma-v5.md`.
 
 Versión 4 (2026-11-14). Reemplaza a la versión 3 aprobada el 2026-11-12; los cambios están en la sección 8. La 2.1 retira la HU03 y la pestaña Aviso por correo. La 3 une la calculadora del costo de no actuar (feature F02) al portal en un solo prototipo: su especificación es la sección 9. La 4 une las pestañas Propuestas y Costo de no actuar en una sola, «Propuestas y costo», y cambia cómo se muestra y se compara el costo (decisiones D-C15 a D-C22).
 
@@ -1413,3 +1413,84 @@ Resumen en `proto/encargos/2026-12-04-esquema-v6.md`, que se escribe después de
 | PA-V04 | Integrar `feat/html-compartible` en `feat/v6-feedback-sdl` para revisar el punto 1 en el HTML de un solo archivo. | Iván Castillero |
 | PA-V05 | El build y el modo `sdl` exigen la versión 6 (D-V45): hasta que la sesión de datos entregue los 5 conjuntos con `product` y `services`, el sitio de los SDL no se puede construir con esta versión. | Sesión de datos |
 | PA-V06 | ¿Hay otros orígenes de la versión además del MP y de las SR o CR de la bitácora (por ejemplo, el inventario del contrato)? | Iván Castillero |
+
+## 15. Versión 6.1: Microsoft Clarity y respuestas en el navegador
+
+Encargo de la sesión gestora (2026-12-06), aprobado por Iván Castillero. El sitio que el dev publica en S3 es el HTML estático de un solo archivo, sin backend: hoy no registra el uso y las respuestas se pierden al recargar. La 6.1 agrega Microsoft Clarity (grabación de sesiones y analítica de uso de Microsoft) y activa la parte de `localStorage` del plan B (V6). Los datos del sitio son ficticios y se quiere registrar todo lo posible. Decisiones de Iván del 2026-12-06: Clarity va en el HTML estático que se publica, y cada SDL se distingue con una etiqueta en su enlace, no con los 5 códigos.
+
+### 15.1 Decisiones
+
+| ID | Decisión | Por qué |
+|---|---|---|
+| D-V54 | **Clarity solo con `VITE_CLARITY_ID`.** Si el build trae `VITE_CLARITY_ID` con formato válido (`^[a-z0-9]{6,20}$`), el portal carga Clarity al abrir; si no existe o no es válido, no se carga nada: ni el script, ni `window.clarity`. El ID del proyecto es `zp3tpbep3l` y no es secreto, pero no se escribe en el código: va en la variable. | Encargo, punto 1. Desarrollo, pruebas y el HTML para abrir con doble clic quedan sin Clarity. |
+| D-V55 | **Carga desde el código, sin script en línea.** `src/api/services/clarity.js` crea la cola estándar de Clarity (`window.clarity.q`) y agrega una sola vez `<script async src="https://www.clarity.ms/tag/<ID>">`. No se pega el fragmento en línea de Microsoft, para no exigir `'unsafe-inline'` en una CSP. | Una CSP (Content Security Policy, política de seguridad de contenido) con `script-src` sin `'unsafe-inline'` sigue funcionando. |
+| D-V56 | **Dos HTML de un solo archivo.** `npm run build:html` queda igual: sin Clarity y sin `localStorage`, para abrir con doble clic (Clarity no está documentado para `file://`). `npm run build:s3` arma `dist-s3/index.html` con los mismos datos ficticios, Clarity (toma `VITE_CLARITY_ID` del entorno y falla si no está) y las respuestas en `localStorage`. Es el archivo que se sube al bucket. | Decisión de Iván: Clarity en el HTML publicado. |
+| D-V57 | **Etiqueta del SDL en el enlace.** Sin backend, el enlace lleva `?sdl=<etiqueta>` antes del `#` (por ejemplo `/?sdl=sdl1#/main/radar-mp`). La etiqueta se lee de `window.location.search`, en minúsculas, con `^[a-z0-9-]{1,20}$`; si falta o no cumple, es `sin-etiqueta`. Solo etiqueta: no filtra datos ni pide nombre. En modo `sdl` (con backend) la etiqueta es el código del SDL. | Decisión de Iván: los 5 códigos quedan fuera del sitio estático. |
+| D-V58 | **Sesión identificada.** Al cargar Clarity se llama `clarity("identify", <etiqueta>, undefined, undefined, <etiqueta>)` y `clarity("set", "sdl", <etiqueta>)`. | Encargo, punto 2. Clarity cifra el `custom-id` en el navegador; el nombre amigable deja ver la etiqueta en las grabaciones. |
+| D-V59 | **Cada evento de `trackEvent` va a Clarity.** Además de lo que hace hoy (lista en memoria o backend), `trackEvent` llama `clarity("event", <tipo>)` con el mismo tipo de V3.3 y agrega una etiqueta según la tabla de 15.2. Si Clarity no está cargado, no hace nada. Una falla de Clarity nunca rompe la pantalla. | Encargo, punto 3. Los eventos de Clarity solo llevan nombre; los datos van en etiquetas. |
+| D-V60 | **Respuestas como etiquetas, con el motivo.** Al guardar una clasificación de «¿Qué harías?» o una calificación de «¿El costo es creíble?», se agrega una etiqueta con el id de la propuesta, el nombre del cliente, el valor y el motivo, recortada a 255 caracteres (límite de Clarity para clave y valor). Se aparta de D-V07 (sin textos libres en los eventos): solo para Clarity, porque los datos son ficticios. | Encargo, punto 3. En el modo Relaxed, Clarity igual enmascara los campos de texto, así que el motivo no se ve en la grabación. |
+| D-V61 | **Plan B: respuestas en `localStorage`.** Solo si el build trae `VITE_RADAR_LOCAL_ANSWERS=true` y no hay backend (`isBackendEnabled()` es falso). Clave `radar-mp:<etiqueta>`. Se guarda el mismo objeto que devuelve el backend (`classifications`, `costRatings`, `costAdjustments`, `searches`) después de cada escritura que sale bien. Al abrir se lee y se aplica con la misma validación que lo que llega del backend (D-V24): lo dañado o de otro conjunto se descarta. Las búsquedas guardadas también vuelven a mostrar las propuestas pendientes de ese cliente. Si `localStorage` falla (lleno, bloqueado o JSON dañado), se sigue solo en memoria, sin aviso. Con backend, todo sigue igual que hoy. | Encargo, punto 4; V6. Se aparta de D-06 y D-C08 (nada en el almacenamiento del navegador); es aceptable porque los datos son ficticios. |
+| D-V62 | **CSP de la plantilla.** `template.yaml` agrega a la cabecera de CloudFront los dominios que documenta Clarity: `https://www.clarity.ms` y `https://*.clarity.ms` en `script-src`, y `https://*.clarity.ms` y `https://c.bing.com` en `connect-src` e `img-src`. El plugin `connect-src-csp` también los agrega a la etiqueta `<meta>` cuando el build trae `VITE_CLARITY_ID`. El sitio estático en S3 no tiene CSP, así que no cambia nada ahí. | Encargo, punto 5; documentación de Clarity (CSP). |
+
+### 15.2 Contratos
+
+**`src/api/services/clarity.js`** (nuevo):
+
+| Función | Contrato |
+|---|---|
+| `getClarityId()` | `VITE_CLARITY_ID` si cumple el formato de D-V54; si no, `null`. |
+| `getVisitorTag()` | La etiqueta de D-V57. |
+| `initClarity()` | Si hay ID y aún no se cargó: crea la cola, agrega el script y llama `identify` y `set("sdl", …)` (D-V58). Devuelve `true` si cargó y `false` si no. Llamarla dos veces no agrega otro script. |
+| `sendClarityEvent(type, tag)` | Si Clarity se cargó: `clarity("event", type)` y, si hay `tag = { key, value }`, `clarity("set", key, value)` con el valor recortado a 255 caracteres. Nunca lanza. |
+
+`Index.jsx` llama `initClarity()` una vez al montar, antes de `site_opened`.
+
+**Etiquetas por evento** (D-V59). El tipo del evento es el de V3.3; la etiqueta se arma con los campos que ya lleva el evento:
+
+| Evento | Clave de la etiqueta | Valor |
+|---|---|---|
+| `site_opened` | — | — |
+| `tab_changed` | `tab` | `<tab>` |
+| `client_opened` | `client` | `<clientId>` |
+| `search_clicked` | `search` | `<clientId>` |
+| `services_opened` | `services` | `<clientId>` |
+| `filter_changed` | `filter` | `<tab>/<filter>/<value>` |
+| `classification_saved` | `classification` | `<recommendationId> · <nombre del cliente> · <valor> · <motivo>` (D-V60) |
+| `cost_rated` | `cost_rating` | `<recommendationId> · <nombre del cliente> · <valor> · <motivo>` (D-V60) |
+| `assumptions_adjusted` | `assumptions` | `<recommendationId> · <claves ajustadas separadas por coma>` |
+
+Sin motivo, el valor termina en el valor elegido. Las etiquetas de respuesta las agregan `saveClassification` y `saveCostRating`, que son las que conocen el motivo y el cliente; `trackEvent` sigue sin recibir textos libres (D-V07), así que la lista en memoria y la Lambda no cambian.
+
+**Límite de Clarity:** una página admite hasta 128 etiquetas y el portal es una sola página. Una sesión muy larga puede pasar ese límite y Clarity ignora las que siguen; las grabaciones y los eventos se siguen registrando. Se acepta para la semana de uso.
+
+**Plan B en el service** (D-V61): `radar-mp.service.js` agrega `loadLocalAnswers()` (al cargar el conjunto, antes de la primera lectura) y `saveLocalAnswers()` (después de cada escritura que sale bien: clasificación, calificación, ajuste, búsqueda). `isLocalAnswersEnabled()` es `true` solo con `VITE_RADAR_LOCAL_ANSWERS === "true"` y sin backend.
+
+**Build:** `package.json` agrega `build:s3` (`VITE_RADAR_DATASET=compartible`, `VITE_RADAR_ROUTER=hash`, `VITE_RADAR_SINGLE_FILE=true`, `VITE_RADAR_LOCAL_ANSWERS=true`, salida `dist-s3/index.html`). `vite.config.js` hace fallar `build:s3` si `VITE_CLARITY_ID` no existe o no es válido. `dist-s3/` va a `.gitignore`.
+
+### 15.3 Seguridad y desviaciones
+
+- **Desviación declarada:** los datos de uso salen a un tercero, Microsoft Clarity: grabaciones de la pantalla (con los textos ficticios del sitio), clics, la etiqueta del SDL y, en etiquetas, las respuestas con sus motivos. Se aparta de la corrección H-02 (sin fuente externa), de D-V07 (sin textos libres) y de D-06 y D-C08 (nada en el navegador). Es aceptable porque todos los datos del sitio son ficticios; el motivo es texto libre que escribe una persona real y la ayuda ya pide no poner nombres.
+- **Sin datos personales en la etiqueta:** la etiqueta del enlace es un alias corto (`sdl1`), nunca el nombre ni el correo del SDL. La relación alias-persona queda fuera del repositorio y de Clarity.
+- **Retención (documentación de Clarity, 2026-12-06):** Clarity guarda las grabaciones 30 días; las marcadas como favoritas, hasta 9 meses. Los mapas de calor, hasta 9 meses.
+- **Enmascaramiento:** el proyecto se configura en Relaxed (Settings → Masking): no enmascara el texto de la página; los campos de entrada y las listas desplegables se enmascaran siempre.
+- **Clasificación:** la propuesta sigue siendo GBM Sensitivo (D-V21). Enviar datos de uso a un servicio de Microsoft lo confirma Seguridad (PA-V07).
+
+### 15.4 README de despliegue
+
+`prototipo/deploy/README.md` agrega una sección «Sitio estático con Clarity» con: cómo armar `index.html` con `VITE_CLARITY_ID=<ID> npm run build:s3` (o con la variable en `prototipo/web/.env.local`, fuera de git) y cómo subirlo; los enlaces por SDL con `?sdl=<etiqueta>` antes del `#`; el enmascaramiento en Relaxed (Settings → Masking); y que las grabaciones importantes se marquen como favoritas antes de los 30 días. La sección de la plantilla menciona los dominios de Clarity en la CSP.
+
+### 15.5 Criterios de aceptación
+
+- **CA-V48** Sin `VITE_CLARITY_ID`, o con un ID que no cumple el formato, el portal no agrega ningún script de Clarity ni define `window.clarity`, y `trackEvent`, `saveClassification` y `saveCostRating` funcionan igual que en la 6.
+- **CA-V49** Con `VITE_CLARITY_ID=zp3tpbep3l`, al abrir se agrega una sola vez `<script async src="https://www.clarity.ms/tag/zp3tpbep3l">`, se llama `identify` y `set("sdl", …)` con la etiqueta, y la etiqueta sale de `?sdl=` (`sdl1`, `SDL1` da `sdl1`, `<b>` da `sin-etiqueta`, sin parámetro `sin-etiqueta`); en modo `sdl` es el código.
+- **CA-V50** Cada tipo de V3.3 registrado con `trackEvent` produce `clarity("event", <tipo>)` y la etiqueta de 15.2. Una clasificación y una calificación guardadas producen su etiqueta con el id, el cliente, el valor y el motivo, recortada a 255 caracteres. Un guardado que falla no envía etiqueta. Si `window.clarity` lanza un error, la pantalla y el guardado siguen.
+- **CA-V51** Con `VITE_RADAR_LOCAL_ANSWERS=true` y sin backend, cada clasificación, calificación, ajuste y búsqueda que sale bien queda en `localStorage` con la clave `radar-mp:<etiqueta>`; al recargar vuelven a verse. Un JSON dañado, ids que no son del conjunto o un `localStorage` que lanza error no rompen nada. Sin la variable, o con backend, no se escribe nada en `localStorage`.
+- **CA-V52** La CSP de la plantilla y la etiqueta `<meta>` con `VITE_CLARITY_ID` permiten los dominios de D-V62 y nada más cambia; sin `VITE_CLARITY_ID`, la etiqueta `<meta>` queda igual que en la 6. `build:s3` falla sin `VITE_CLARITY_ID`.
+- **CA-V53** Las pruebas de la versión 6 y anteriores siguen en verde.
+
+### 15.6 Puntos abiertos
+
+| ID | Punto | Responde |
+|---|---|---|
+| PA-V07 | Confirmar con Seguridad que se pueden enviar datos de uso (grabaciones y motivos escritos por los SDL) a Microsoft Clarity. | Iván Castillero |
+| PA-V08 | Lista de alias por SDL (`sdl1` a `sdl5`) y a quién corresponde cada uno, fuera del repositorio. | Iván Castillero |
